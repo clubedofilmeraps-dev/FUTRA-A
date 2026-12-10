@@ -107,15 +107,16 @@ func _update_user_player(delta: float) -> void:
 	if movement.length_squared() > 0.001:
 		facing = movement.normalized()
 		var speed := PLAYER_SPEED
-		if rt:
-			speed *= 1.42
-		elif rb:
+		if rb:
 			speed *= 1.12
 		if is_jockeying:
 			speed *= 0.62
 		elif is_containing:
 			speed *= 0.78
-		user_player.position += movement * speed * delta
+		user_player.apply_movement(movement, speed, delta, rt)
+	else:
+		user_player.stop()
+		user_player.stamina = minf(user_player.max_stamina, user_player.stamina + 8.0 * delta)
 	if is_jockeying or is_containing:
 		var defensive_target := ball_position
 		if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
