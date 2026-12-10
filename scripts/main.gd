@@ -545,10 +545,14 @@ func _switch_controlled_player() -> void:
 	if best_index < 0:
 		return
 	selected_blue_index = best_index
-	# As posições visuais não mudam: apenas a identidade controlada passa ao atleta escolhido.
-	var previous_position := user_player.position
-	user_player.position = blue_team[best_index].position
-	blue_team[best_index].position = previous_position
+	# Troca a entidade controlada inteira: posição, função, camisa, fôlego e estado acompanham o atleta.
+	var previous_player = user_player
+	user_player = blue_team[best_index]
+	blue_team[best_index] = previous_player
+	user_player.is_controlled = true
+	blue_team[best_index].is_controlled = false
+	if user_player.velocity.length_squared() > 1.0:
+		facing = user_player.velocity.normalized()
 	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
 
 func _resolve_player_spacing(delta: float) -> void:
