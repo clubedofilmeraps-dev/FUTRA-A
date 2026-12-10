@@ -431,20 +431,38 @@ func _update_goalkeepers(delta: float) -> void:
 		var rush_target := ball_position + Vector2(24.0, 0.0)
 		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
 	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, red_keeper.effective_speed(KEEPER_SPEED) * delta)
-	if possession_side == -1 and ball_height < 34.0 and blue_keeper.position.distance_to(ball_position) < 29.0 and ball_velocity.x < 0.0:
-		blue_keeper_has_ball = true
-		red_keeper_has_ball = false
+	if possession_side == -1 and ball_height < 34.0 and ball_velocity.x < 0.0 and blue_keeper.position.distance_to(ball_position) < _keeper_save_reach(blue_keeper):
+		_keeper_attempt_save(blue_keeper, true)
+	elif possession_side == -1 and ball_height < 34.0 and ball_velocity.x > 0.0 and red_keeper.position.distance_to(ball_position) < _keeper_save_reach(red_keeper):
+		_keeper_attempt_save(red_keeper, false)
+
+func _keeper_save_reach(keeper) -> float:
+	# Reflexos, posicionamento e impulsão aumentam a área de intervenção do goleiro.
+	var ability := (keeper.gk_reflexes + keeper.gk_positioning + keeper.gk_diving) / 3.0
+	return 20.0 + ability * 0.13
+
+func _keeper_attempt_save(keeper, is_blue: bool) -> void:
+	var handling_factor: float = keeper.technical_factor(keeper.gk_handling)
+	var reflex_factor: float = keeper.technical_factor(keeper.gk_reflexes)
+	var catch_chance := clampf(0.34 + handling_factor * 0.42 + reflex_factor * 0.18, 0.45, 0.90)
+	if randf() <= catch_chance:
+		if is_blue:
+			blue_keeper_has_ball = true
+			red_keeper_has_ball = false
+		else:
+			red_keeper_has_ball = true
+			blue_keeper_has_ball = false
 		keeper_hold_timer = 0.0
 		ball_velocity = Vector2.ZERO
-		ball_position = blue_keeper.position + Vector2(18.0, 0.0)
-		match_message = "GOLEIRO AGARRA!"
-	elif possession_side == -1 and ball_height < 34.0 and red_keeper.position.distance_to(ball_position) < 29.0 and ball_velocity.x > 0.0:
-		red_keeper_has_ball = true
-		blue_keeper_has_ball = false
-		keeper_hold_timer = 0.0
-		ball_velocity = Vector2.ZERO
-		ball_position = red_keeper.position + Vector2(-18.0, 0.0)
-		match_message = "GOLEIRO ADVERSARIO AGARRA!"
+		ball_position = keeper.position + (Vector2(18.0, 0.0) if is_blue else Vector2(-18.0, 0.0))
+		match_message = "GOLEIRO AGARRA!" if is_blue else "GOLEIRO ADVERSARIO AGARRA!"
+	else:
+		# Quando não encaixa, os reflexos ainda permitem espalmar a bola para longe.
+		var away_direction := Vector2.RIGHT if is_blue else Vector2.LEFT
+		var vertical_rebound := signf(ball_position.y - keeper.position.y) * 0.35
+		ball_velocity = Vector2(away_direction.x * maxf(150.0, ball_velocity.length() * 0.48), vertical_rebound * 190.0)
+		ball_position = keeper.position + away_direction * 24.0
+		match_message = "GOLEIRO ESPALMA!" if is_blue else "GOLEIRO ADVERSARIO ESPALMA!""
 
 func _update_ball(delta: float) -> void:
 	if blue_keeper_has_ball:
