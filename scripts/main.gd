@@ -139,12 +139,16 @@ func _key_down(key: Key) -> bool:
 
 func _update_user_player(delta: float) -> void:
 	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var wasd := Vector2(float(_key_down(KEY_D)) - float(_key_down(KEY_A)), float(_key_down(KEY_S)) - float(_key_down(KEY_W)))
-	if wasd.length_squared() > 0.001:
-		movement = wasd.normalized()
 	var pads := Input.get_connected_joypads()
 	var controller := not pads.is_empty()
 	var pad := pads[0] if controller else -1
+	if controller:
+		var left_stick := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		if left_stick.length() > 0.18:
+			movement = left_stick.limit_length(1.0)
+	var wasd := Vector2(float(_key_down(KEY_D)) - float(_key_down(KEY_A)), float(_key_down(KEY_S)) - float(_key_down(KEY_W)))
+	if wasd.length_squared() > 0.001:
+		movement = wasd.normalized()
 
 	var lb := _key_down(KEY_Q) or (controller and _pad_button(pad, JOY_BUTTON_LEFT_SHOULDER))
 	var rb := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
