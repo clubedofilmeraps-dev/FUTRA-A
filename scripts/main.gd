@@ -36,8 +36,8 @@ var blue_score := 0
 var red_score := 0
 var match_time := 0.0
 var match_finished := false
-var blue_team: Array[Vector2] = MatchFormations.blue_outfield()
-var red_team: Array[Vector2] = MatchFormations.red_outfield()
+var blue_team: Array = []
+var red_team: Array = []
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
 var blue_keeper := Vector2(115.0, 360.0)
@@ -62,7 +62,16 @@ var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
 
 func _ready() -> void:
+	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
+	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
 	queue_redraw()
+
+func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array:
+	var roster: Array = []
+	for i in range(positions.size()):
+		var role := roles[i] if i < roles.size() else "midfielder"
+		roster.append(PlayerAgent.new(positions[i], role, team_id, first_number + i))
+	return roster
 
 func _process(delta: float) -> void:
 	tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
@@ -120,7 +129,7 @@ func _update_user_player(delta: float) -> void:
 	if is_jockeying or is_containing:
 		var defensive_target := ball_position
 		if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-			defensive_target = red_team[possession_index]
+			defensive_target = red_team[possession_index].position
 		var toward_target := defensive_target - user_player.position
 		if toward_target.length_squared() > 1.0:
 			facing = toward_target.normalized()
@@ -210,7 +219,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var target := user_player.position + facing * 150.0
 	var best_score := -INF
 	for teammate in blue_team:
-		var offset: Vector2 = teammate - user_player.position
+		var offset: Vector2 = teammate.position - user_player.position
 		var distance := offset.length()
 		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
 		var alignment := facing.dot(offset.normalized()) if distance > 0.001 else -1.0
@@ -258,15 +267,15 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	var best_index := -1
 	var best_distance := INF
 	for i in range(red_team.size()):
-		var distance := user_player.position.distance_to(red_team[i])
+		var distance := user_player.position.distance_to(red_team[i].position)
 		if distance < reach and distance < best_distance:
 			best_distance = distance
 			best_index = i
 	if best_index < 0:
 		return
 	var carrier_is_target := possession_side == 2 and possession_index == best_index
-	var ball_is_playable := red_team[best_index].distance_to(ball_position) < (48.0 if is_slide else 34.0)
-	var toward_opponent := (red_team[best_index] - user_player.position).normalized()
+	var ball_is_playable := red_team[best_index].position.distance_to(ball_position) < (48.0 if is_slide else 34.0)
+	var toward_opponent := (red_team[best_index].position - user_player.position).normalized()
 	var timing_alignment := facing.dot(toward_opponent)
 	var success_chance := 0.22 + (0.34 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
 	if hard:
@@ -284,7 +293,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	else:
 		if best_distance < reach * 0.72:
 			_set_possession(-1, -1)
-			ball_position = (user_player.position + red_team[best_index]) * 0.5
+			ball_position = (user_player.position + red_team[best_index].position) * 0.5
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
 			match_message = "DISPUTA DE BOLA!"
 
@@ -294,25 +303,25 @@ func _update_teammates(delta: float) -> void:
 	var nearest := INF
 	if possession_side == -1 or possession_side == 2:
 		for i in range(blue_team.size()):
-			var d := blue_team[i].distance_to(ball_position)
+			var d := blue_team[i].position.distance_to(ball_position)
 			if d < nearest:
 				nearest = d
 				blue_chaser = i
 	var press_target := ball_position
 	if second_defender_press and possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		press_target = red_team[possession_index]
+		press_target = red_team[possession_index].position
 		blue_chaser = -1
 		nearest = INF
 		for i in range(blue_team.size()):
-			var press_distance := blue_team[i].distance_to(press_target)
+			var press_distance := blue_team[i].position.distance_to(press_target)
 			if press_distance < nearest:
 				nearest = press_distance
 				blue_chaser = i
 	for i in range(blue_team.size()):
 		var target: Vector2 = bases[i]
 		if possession_side == 1 and possession_index == i:
-			target = Vector2(field_rect.end.x - 90.0, clampf(blue_team[i].y + (field_rect.get_center().y - blue_team[i].y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
-			var carrier_direction := (target - blue_team[i]).normalized()
+			target = Vector2(field_rect.end.x - 90.0, clampf(blue_team[i].position.y + (field_rect.get_center().y - blue_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
+			var carrier_direction := (target - blue_team[i].position).normalized()
 			if carrier_direction.length_squared() > 0.001:
 				blue_carrier_facing = carrier_direction
 		elif i == blue_chaser:
@@ -329,15 +338,15 @@ func _update_teammates(delta: float) -> void:
 			move_speed = AI_SPEED * (1.18 if second_defender_press else 1.0)
 		if possession_side == 1 and possession_index == i:
 			move_speed = AI_SPEED * 0.82
-		blue_team[i] = TeamMovement.move_player(blue_team[i], target, move_speed, delta, field_rect, PLAYER_RADIUS)
-		if i == blue_chaser and possession_side == -1 and blue_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
+		blue_team[i].position = TeamMovement.move_player(blue_team[i].position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
 			_set_possession(1, i)
 
 func _update_opponents(delta: float) -> void:
 	var nearest_index := 0
 	var nearest_distance := INF
 	for i in range(red_team.size()):
-		var distance := red_team[i].distance_to(ball_position)
+		var distance := red_team[i].position.distance_to(ball_position)
 		if distance < nearest_distance:
 			nearest_distance = distance
 			nearest_index = i
@@ -347,8 +356,8 @@ func _update_opponents(delta: float) -> void:
 		var red_bases: Array[Vector2] = MatchFormations.red_outfield()
 		var target: Vector2 = red_bases[i]
 		if possession_side == 2 and possession_index == i:
-			target = Vector2(field_rect.position.x + 90.0, clampf(red_team[i].y + (field_rect.get_center().y - red_team[i].y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
-			var carrier_direction := (target - red_team[i]).normalized()
+			target = Vector2(field_rect.position.x + 90.0, clampf(red_team[i].position.y + (field_rect.get_center().y - red_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
+			var carrier_direction := (target - red_team[i].position).normalized()
 			if carrier_direction.length_squared() > 0.001:
 				red_carrier_facing = carrier_direction
 		elif i == nearest_index and possession_side != 2:
@@ -360,11 +369,11 @@ func _update_opponents(delta: float) -> void:
 			move_speed = AI_SPEED
 		if possession_side == 2 and possession_index == i:
 			move_speed = AI_SPEED * 0.78
-		red_team[i] = TeamMovement.move_player(red_team[i], target, move_speed, delta, field_rect, PLAYER_RADIUS)
-		if i == nearest_index and possession_side != 2 and red_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
+		red_team[i].position = TeamMovement.move_player(red_team[i].position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		if i == nearest_index and possession_side != 2 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
-			ball_position = red_team[i] + Vector2.LEFT * 21.0
+			ball_position = red_team[i].position + Vector2.LEFT * 21.0
 			opponent_decision_timer += delta
 			if opponent_decision_timer > 1.35:
 				var goal_target := Vector2(field_rect.position.x - 20.0, field_rect.get_center().y)
@@ -384,13 +393,13 @@ func _update_goalkeepers(delta: float) -> void:
 			var outlet := Vector2(1.0, -0.18) if blue_keeper_has_ball else Vector2(-1.0, 0.18)
 			var nearest_teammate := Vector2.ZERO
 			var nearest_distance := INF
-			var roster: Array[Vector2] = blue_team if blue_keeper_has_ball else red_team
+			var roster: Array = blue_team if blue_keeper_has_ball else red_team
 			var keeper_position := blue_keeper if blue_keeper_has_ball else red_keeper
 			for teammate in roster:
-				var d := keeper_position.distance_to(teammate)
+				var d := keeper_position.distance_to(teammate.position)
 				if d < nearest_distance:
 					nearest_distance = d
-					nearest_teammate = teammate
+					nearest_teammate = teammate.position
 			if nearest_distance < INF:
 				outlet = (nearest_teammate - keeper_position).normalized()
 			blue_keeper_has_ball = false
@@ -436,11 +445,11 @@ func _update_ball(delta: float) -> void:
 		ball_velocity = Vector2.ZERO
 		return
 	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
-		ball_position = blue_team[possession_index] + blue_carrier_facing * 22.0
+		ball_position = blue_team[possession_index].position + blue_carrier_facing * 22.0
 		ball_velocity = Vector2.ZERO
 		return
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		ball_position = red_team[possession_index] + red_carrier_facing * 22.0
+		ball_position = red_team[possession_index].position + red_carrier_facing * 22.0
 		ball_velocity = Vector2.ZERO
 		return
 	var physics_state := BallPhysics.integrate(
@@ -455,18 +464,18 @@ func _update_ball(delta: float) -> void:
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
 		for i in range(red_team.size()):
-			if red_team[i].distance_to(user_player.position) < 22.0:
+			if red_team[i].position.distance_to(user_player.position) < 22.0:
 				_set_possession(-1, -1)
-				ball_position = (user_player.position + red_team[i]) * 0.5
-				ball_velocity = (red_team[i] - user_player.position).normalized() * 105.0
+				ball_position = (user_player.position + red_team[i].position) * 0.5
+				ball_velocity = (red_team[i].position - user_player.position).normalized() * 105.0
 				match_message = "DISPUTA FÍSICA!"
 				return
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		if user_player.position.distance_to(red_team[possession_index]) < 22.0 and tackle_cooldown <= 0.0:
-			var pressure := (user_player.position - red_team[possession_index]).normalized()
+		if user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
+			var pressure := (user_player.position - red_team[possession_index].position).normalized()
 			if pressure.dot(facing) > 0.55 and is_containing:
 				_set_possession(-1, -1)
-				ball_position = red_team[possession_index]
+				ball_position = red_team[possession_index].position
 				ball_velocity = pressure * 90.0
 				match_message = "PRESSÃO: BOLA SOLTA!"
 
@@ -492,8 +501,8 @@ func _reset_after_goal(message: String) -> void:
 	user_player.position = Vector2(570.0, 360.0)
 	user_player.stop()
 	facing = Vector2.RIGHT
-	blue_team = MatchFormations.blue_outfield()
-	red_team = MatchFormations.red_outfield()
+	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
+	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
 	blue_keeper = Vector2(115.0, 360.0)
 	red_keeper = Vector2(1165.0, 360.0)
 
@@ -519,11 +528,11 @@ func _switch_controlled_player() -> void:
 	# Seleciona o companheiro mais próximo da bola, como a troca defensiva do FC.
 	var target_position := ball_position
 	if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		target_position = red_team[possession_index]
+		target_position = red_team[possession_index].position
 	var best_index := -1
 	var best_distance := INF
 	for i in range(blue_team.size()):
-		var distance := blue_team[i].distance_squared_to(target_position)
+		var distance := blue_team[i].position.distance_squared_to(target_position)
 		if distance < best_distance:
 			best_distance = distance
 			best_index = i
@@ -532,15 +541,17 @@ func _switch_controlled_player() -> void:
 	selected_blue_index = best_index
 	# As posições visuais não mudam: apenas a identidade controlada passa ao atleta escolhido.
 	var previous_position := user_player.position
-	user_player.position = blue_team[best_index]
-	blue_team[best_index] = previous_position
+	user_player.position = blue_team[best_index].position
+	blue_team[best_index].position = previous_position
 	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
 
 func _resolve_player_spacing(delta: float) -> void:
 	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
 	var all_positions: Array[Vector2] = [user_player.position, blue_keeper, red_keeper]
-	all_positions.append_array(blue_team)
-	all_positions.append_array(red_team)
+	for athlete in blue_team:
+		all_positions.append(athlete.position)
+	for athlete in red_team:
+		all_positions.append(athlete.position)
 	for i in range(all_positions.size()):
 		for j in range(i + 1, all_positions.size()):
 			var offset: Vector2 = all_positions[j] - all_positions[i]
@@ -553,9 +564,9 @@ func _resolve_player_spacing(delta: float) -> void:
 	blue_keeper = _clamp_player(all_positions[1])
 	red_keeper = _clamp_player(all_positions[2])
 	for i in range(blue_team.size()):
-		blue_team[i] = _clamp_player(all_positions[i + 3])
+		blue_team[i].position = _clamp_player(all_positions[i + 3])
 	for i in range(red_team.size()):
-		red_team[i] = _clamp_player(all_positions[i + 3 + blue_team.size()])
+		red_team[i].position = _clamp_player(all_positions[i + 3 + blue_team.size()])
 
 func _clamp_player(position: Vector2) -> Vector2:
 	return Vector2(clampf(position.x, field_rect.position.x + PLAYER_RADIUS, field_rect.end.x - PLAYER_RADIUS), clampf(position.y, field_rect.position.y + PLAYER_RADIUS, field_rect.end.y - PLAYER_RADIUS))
@@ -576,9 +587,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(field_rect.position.x - 12.0, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	draw_rect(Rect2(Vector2(field_rect.end.x, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	for teammate in blue_team:
-		_draw_player(teammate, BLUE)
+		_draw_player(teammate.position, BLUE)
 	for opponent in red_team:
-		_draw_player(opponent, RED)
+		_draw_player(opponent.position, RED)
 	_draw_player(blue_keeper, Color("#7bdff2"))
 	_draw_player(red_keeper, Color("#ffd166"))
 	_draw_player(user_player.position, BLUE, true)
