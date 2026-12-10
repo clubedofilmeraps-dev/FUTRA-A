@@ -10,6 +10,10 @@ var shirt_number: int
 var stamina: float = 100.0
 var max_stamina: float = 100.0
 var max_speed: float = 250.0
+var pace: float = 70.0
+var acceleration: float = 70.0
+var agility: float = 70.0
+var strength: float = 70.0
 var is_controlled: bool = true
 var has_ball: bool = false
 
@@ -18,6 +22,20 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 	role = player_role
 	team_id = team
 	shirt_number = number
+	match role:
+		"goalkeeper":
+			pace = 62.0
+			acceleration = 58.0
+		"defender":
+			pace = 66.0
+			strength = 78.0
+		"midfielder":
+			pace = 72.0
+			agility = 76.0
+		"forward":
+			pace = 80.0
+			agility = 78.0
+	max_speed = 175.0 + pace * 1.05
 
 func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinting: bool = false) -> void:
 	var normalized_direction := direction.normalized() if direction.length_squared() > 0.001 else Vector2.ZERO
@@ -30,6 +48,10 @@ func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinti
 		stamina = minf(max_stamina, stamina + 8.0 * delta)
 	velocity = normalized_direction * speed
 	position += velocity * delta
+
+func effective_speed(base_speed: float) -> float:
+	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
+	return base_speed * (0.82 + pace / 250.0) * stamina_factor
 
 func stop() -> void:
 	velocity = Vector2.ZERO
