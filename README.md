@@ -1,29 +1,54 @@
 # FutRaça
 
-Projeto de jogo de futebol 2D com visão superior, desenvolvido em Godot 4.
+Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 11 contra 11 e compatibilidade com PCs modestos.
 
-## Estado atual
+## Estado do protótipo
 
-**Fundação técnica inicial.** O projeto contém uma cena de teste que desenha um campo 2D. Ainda não há jogadores controláveis, bola, partidas ou modo carreira.
+O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações, desarmes, carrinhos, goleiros, placar, cronômetro, pausa e reinício.
 
-## Requisitos e decisões
+Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais.
 
-- Plataforma-alvo: Windows
-- Visual: futebol 2D com visão superior
-- Entrada: teclado e gamepad
-- Prioridade: jogabilidade, conteúdo, carreira e estatísticas
-- Renderização: Compatibility, visando hardware integrado e mais antigo
+## Controles
 
-## Abrir o projeto
+| Ação | Teclado | Controle |
+|---|---|---|
+| Movimentar | WASD ou setas | Analógico esquerdo |
+| Correr | Shift | RT |
+| Passe curto | J | A |
+| Passe alto/lançamento | K ou L | X ou Y |
+| Chute | I | B |
+| Chapa/fatiada | E + I | RB + B |
+| Cavadinha | Q + I | LB + B |
+| Trivela | Ctrl + I | LT + B |
+| Chute potente | Q + E + I | LB + RB + B |
+| Conter | J | A |
+| Desarme em pé | I | B |
+| Carrinho | K | X |
+| Trocar jogador | Tab | LB |
+| Pausar/retomar | P | Start |
+| Reiniciar partida | R | — |
 
-1. Instale Godot 4.x Standard.
-2. Importe este repositório como projeto existente.
-3. Execute a cena principal com F6 ou o projeto com F6/F5.
+Os comandos de passe/chute e defesa mudam conforme a equipe está com ou sem a bola. O layout de controle é inspirado no padrão clássico de jogos de futebol; pode ser refinado após os testes.
 
-## Próximos marcos
+## Baixar para Windows
 
-1. Validar a inicialização e a renderização do campo.
-2. Implementar jogadores, bola e câmera.
-3. Implementar movimentação e controles.
-4. Implementar passe, chute e disputa de bola.
-5. Construir a lógica de partida.
+Cada compilação bem-sucedida do GitHub Actions publica um artefato chamado `FutRaca-Windows`. Abra a aba **Actions**, selecione a execução mais recente de **FutRaca - Build Windows** e baixe o artefato em **Artifacts**. O ZIP contém o executável e os arquivos exportados necessários.
+
+## Rodar pelo Godot
+
+1. Instale Godot 4.5.1 Standard.
+2. Clone ou baixe este repositório.
+3. Importe a pasta do projeto no Godot.
+4. Execute `scenes/main.tscn` ou pressione F6.
+
+## Limitações conhecidas do protótipo
+
+- Ainda não há regras completas de futebol: faltam faltas, impedimento, laterais, escanteios, tiros de meta, cartões e disputa de pênaltis.
+- As animações e os visuais ainda são formas 2D simples.
+- A IA tática ainda é básica; o foco atual é validar o ciclo de jogo e os controles.
+- Não há elenco licenciado nem banco de dados real de jogadores.
+- A compatibilidade e o desempenho precisam ser testados em máquinas reais, especialmente no hardware-alvo de baixo desempenho.
+
+## Próximo marco
+
+Validar a partida 11x11 com testes reais, corrigir problemas de controle/física/IA e só então aprofundar táticas e carreira de jogador.
