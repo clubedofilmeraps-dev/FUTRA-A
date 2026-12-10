@@ -12,6 +12,8 @@ const KEEPER_SPEED := 115.0
 const BALL_FRICTION := 185.0
 const KICK_SPEED := 470.0
 const PASS_SPEED := 330.0
+const THROUGH_PASS_SPEED := 405.0
+const DRIVEN_PASS_SPEED := 500.0
 const PLAYER_RADIUS := 15.0
 const BALL_RADIUS := 7.0
 const GOAL_HALF_WIDTH := 48.0
@@ -38,6 +40,7 @@ var possession_index := -1
 var opponent_decision_timer := 0.0
 var blue_carrier_facing := Vector2.RIGHT
 var red_carrier_facing := Vector2.LEFT
+var last_pass_style := "PASSE"
 
 func _ready() -> void:
 	queue_redraw()
@@ -70,6 +73,8 @@ func _update_user_player(delta: float) -> void:
 	var pad := pads[0] if controller else -1
 	var shoot_pressed := Input.is_action_just_pressed("ui_accept") or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_A))
 	var pass_pressed := Input.is_key_pressed(KEY_X) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_X))
+	var through_pass_pressed := Input.is_key_pressed(KEY_V) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_Y))
+	var driven_pass_pressed := Input.is_key_pressed(KEY_Z) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	var tackle_pressed := Input.is_key_pressed(KEY_C) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_B))
 	var switch_pressed := Input.is_key_pressed(KEY_Q) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
 	if switch_pressed and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.25:
@@ -84,26 +89,49 @@ func _update_user_player(delta: float) -> void:
 	if shoot_pressed and possession_side == 0:
 		_release_ball(facing * KICK_SPEED)
 		match_message = "CHUTE!"
+	elif possession_side == 0 and through_pass_pressed:
+		_pass_to_teammate(1)
+	elif possession_side == 0 and driven_pass_pressed:
+		_pass_to_teammate(2)
 	elif pass_pressed and possession_side == 0:
-		_pass_to_teammate()
+		_pass_to_teammate(0)
 	elif tackle_pressed:
 		_try_tackle()
 
-func _pass_to_teammate() -> void:
+func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var target := player_position + facing * 150.0
 	var best_score := -INF
 	for teammate in blue_team:
-		var distance := player_position.distance_to(teammate)
-		var forward_gain := teammate.x - player_position.x
-		var score := forward_gain * 1.8 - distance * 0.35 - absf(teammate.y - player_position.y) * 0.15
-		if distance > 35.0 and score > best_score:
+		var offset: Vector2 = teammate - player_position
+		var distance := offset.length()
+		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
+		var alignment := facing.dot(offset.normalized()) if distance > 0.001 else -1.0
+		var score := -INF
+		match pass_mode:
+			0: # Passe rasteiro: prioriza apoio proximo e seguro.
+				score = alignment * 95.0 - absf(distance - 175.0) * 0.45 - maxf(0.0, -forward_gain) * 0.7
+			1: # Enfiada: procura companheiro em profundidade.
+				score = forward_gain * 1.25 + alignment * 65.0 - absf(distance - 285.0) * 0.25
+			2: # Passe forte: procura um alvo mais distante, sem exigir tanta profundidade.
+				score = alignment * 100.0 + forward_gain * 0.35 - absf(distance - 330.0) * 0.30
+		if distance > 42.0 and score > best_score:
 			best_score = score
 			target = teammate
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
-	_release_ball(direction * PASS_SPEED)
-	match_message = "PASSE!"
+	var speed := PASS_SPEED
+	match pass_mode:
+		1:
+			speed = THROUGH_PASS_SPEED
+			last_pass_style = "ENFIADA"
+		2:
+			speed = DRIVEN_PASS_SPEED
+			last_pass_style = "PASSE FORTE"
+		_:
+			last_pass_style = "PASSE RASTEIRO"
+	_release_ball(direction * speed)
+	match_message = last_pass_style + "!"
 
 func _try_tackle() -> void:
 	for i in range(red_team.size()):
@@ -330,7 +358,7 @@ func _draw() -> void:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X | Desarme: C/B | Trocar: Q/RB", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X | Enfiada: V/Y | Passe forte: Z/LB | Desarme: C/B | Trocar: Q/RB", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
 		draw_string(font, Vector2(900.0, 35.0), match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
