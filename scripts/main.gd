@@ -143,27 +143,27 @@ func _update_user_player(delta: float) -> void:
 			_pass_to_teammate(0)
 		elif a_just_pressed and rb:
 			_pass_to_teammate(2)
-		elif a_pressed and lt:
+		elif a_just_pressed and lt:
 			_pass_to_teammate(4)
 		elif y_just_pressed and lb and rb:
 			_pass_to_teammate(5)
-		elif y_pressed and lb:
+		elif y_just_pressed and lb:
 			_pass_to_teammate(3)
 		elif y_just_pressed:
 			_pass_to_teammate(1)
 		elif x_just_pressed and lb:
 			_pass_to_teammate(3)
-		elif x_pressed and rb:
+		elif x_just_pressed and rb:
 			_pass_to_teammate(2)
 		elif x_just_pressed:
 			_pass_to_teammate(3)
 		elif b_just_pressed and lb and rb:
 			_shoot_ball("CHUTE POTENTE", 1.22)
-		elif b_pressed and lt:
+		elif b_just_pressed and lt:
 			_shoot_ball("TRIVELA", 0.94, true)
-		elif b_pressed and lb:
+		elif b_just_pressed and lb:
 			_shoot_ball("CAVADINHA", 0.78, false, true)
-		elif b_pressed and rb:
+		elif b_just_pressed and rb:
 			_shoot_ball("CHAPA / FATIADA", 0.90, true)
 		elif b_just_pressed:
 			var close_to_opponent := false
@@ -522,11 +522,25 @@ func _release_ball(velocity: Vector2, lift: float = 0.0) -> void:
 func _switch_controlled_player() -> void:
 	if blue_team.is_empty():
 		return
-	selected_blue_index = (selected_blue_index + 1) % blue_team.size()
+	# Seleciona o companheiro mais próximo da bola, como a troca defensiva do FC.
+	var target_position := ball_position
+	if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+		target_position = red_team[possession_index]
+	var best_index := -1
+	var best_distance := INF
+	for i in range(blue_team.size()):
+		var distance := blue_team[i].distance_squared_to(target_position)
+		if distance < best_distance:
+			best_distance = distance
+			best_index = i
+	if best_index < 0:
+		return
+	selected_blue_index = best_index
+	# As posições visuais não mudam: apenas a identidade controlada passa ao atleta escolhido.
 	var previous_position := player_position
-	player_position = blue_team[selected_blue_index]
-	blue_team[selected_blue_index] = previous_position
-	match_message = "CONTROLE: JOGADOR %d/10" % (selected_blue_index + 2)
+	player_position = blue_team[best_index]
+	blue_team[best_index] = previous_position
+	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
 
 func _resolve_player_spacing(delta: float) -> void:
 	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
