@@ -2,6 +2,8 @@ extends Node2D
 
 const BallPhysics = preload("res://scripts/systems/ball_physics.gd")
 const MatchFormations = preload("res://scripts/data/match_formations.gd")
+const TeamMovement = preload("res://scripts/systems/team_movement.gd")
+const PlayerRoles = preload("res://scripts/data/player_roles.gd")
 
 const BACKGROUND := Color("#101b16")
 const FIELD := Color("#246b43")
@@ -35,6 +37,8 @@ var match_time := 0.0
 var match_finished := false
 var blue_team: Array[Vector2] = MatchFormations.blue_outfield()
 var red_team: Array[Vector2] = MatchFormations.red_outfield()
+var blue_roles: Array[String] = PlayerRoles.blue_roles()
+var red_roles: Array[String] = PlayerRoles.red_roles()
 var blue_keeper := Vector2(115.0, 360.0)
 var red_keeper := Vector2(1165.0, 360.0)
 var match_message := "APITO INICIAL"
@@ -323,7 +327,7 @@ func _update_teammates(delta: float) -> void:
 			move_speed = AI_SPEED * (1.18 if second_defender_press else 1.0)
 		if possession_side == 1 and possession_index == i:
 			move_speed = AI_SPEED * 0.82
-		blue_team[i] = _clamp_player(blue_team[i].move_toward(target, move_speed * delta))
+		blue_team[i] = TeamMovement.move_player(blue_team[i], target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		if i == blue_chaser and possession_side == -1 and blue_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
 			_set_possession(1, i)
 
@@ -354,7 +358,7 @@ func _update_opponents(delta: float) -> void:
 			move_speed = AI_SPEED
 		if possession_side == 2 and possession_index == i:
 			move_speed = AI_SPEED * 0.78
-		red_team[i] = _clamp_player(red_team[i].move_toward(target, move_speed * delta))
+		red_team[i] = TeamMovement.move_player(red_team[i], target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		if i == nearest_index and possession_side != 2 and red_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
