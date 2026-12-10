@@ -210,8 +210,20 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	var direction := facing
 	if curve:
 		direction = direction.rotated(0.10 if facing.y <= 0.0 else -0.10)
-	var speed := KICK_SPEED * power * user_player.technical_factor(user_player.shooting)
-	var execution_error := (1.0 - user_player.technical_factor(user_player.shooting)) * 0.16
+	var distance_to_goal: float = absf(user_player.position.x - field_rect.get_center().x)
+	var shot_attribute: float = user_player.finishing if distance_to_goal < 300.0 else user_player.long_shots
+	if style.contains("TRIVELA"):
+		shot_attribute = (shot_attribute + user_player.curve + user_player.composure) / 3.0
+	elif style.contains("CHAPA") or style.contains("FATIADA"):
+		shot_attribute = (shot_attribute + user_player.finishing + user_player.composure) / 3.0
+	elif style.contains("BICO"):
+		shot_attribute = (shot_attribute + user_player.reactions + user_player.shot_power) / 3.0
+	elif chip:
+		shot_attribute = (shot_attribute + user_player.volleys + user_player.composure) / 3.0
+	var execution_quality: float = user_player.technical_factor(shot_attribute)
+	var power_quality: float = user_player.technical_factor(user_player.shot_power)
+	var speed := KICK_SPEED * power * (0.72 + power_quality * 0.28)
+	var execution_error := (1.0 - execution_quality) * 0.20
 	if execution_error > 0.001:
 		direction = direction.rotated(randf_range(-execution_error, execution_error))
 	if chip:
@@ -236,8 +248,19 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
-	var speed := PASS_SPEED * user_player.technical_factor(user_player.passing)
-	var pass_error := (1.0 - user_player.technical_factor(user_player.passing)) * 0.13
+	var pass_attribute: float = user_player.short_passing
+	match pass_mode:
+		1, 3, 5:
+			pass_attribute = (user_player.long_passing + user_player.vision) * 0.5
+		2:
+			pass_attribute = user_player.short_passing
+		4:
+			pass_attribute = (user_player.curve + user_player.vision + user_player.short_passing) / 3.0
+		_:
+			pass_attribute = user_player.short_passing
+	var pass_quality: float = user_player.technical_factor(pass_attribute)
+	var speed := PASS_SPEED * pass_quality
+	var pass_error := (1.0 - pass_quality) * 0.16
 	if pass_error > 0.001:
 		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
@@ -285,8 +308,12 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	var toward_opponent := (red_team[best_index].position - user_player.position).normalized()
 	var timing_alignment := facing.dot(toward_opponent)
 	var success_chance := 0.12 + (0.18 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
-	success_chance += user_player.technical_factor(user_player.tackling) * 0.18
-	success_chance += clampf(user_player.strength / 100.0, 0.0, 1.0) * 0.08
+	var tackle_skill: float = user_player.sliding_tackle if is_slide else user_player.standing_tackle
+	var defensive_reading: float = (user_player.defensive_awareness + user_player.interceptions) * 0.5
+	success_chance += user_player.technical_factor(tackle_skill) * 0.14
+	success_chance += user_player.technical_factor(defensive_reading) * 0.10
+	success_chance += clampf(user_player.strength / 99.0, 0.0, 1.0) * 0.06
+	success_chance += clampf(user_player.aggression / 99.0, 0.0, 1.0) * 0.04
 	if hard:
 		success_chance += 0.08
 	if timing_alignment < -0.25:
@@ -462,7 +489,7 @@ func _keeper_attempt_save(keeper, is_blue: bool) -> void:
 		var vertical_rebound := signf(ball_position.y - keeper.position.y) * 0.35
 		ball_velocity = Vector2(away_direction.x * maxf(150.0, ball_velocity.length() * 0.48), vertical_rebound * 190.0)
 		ball_position = keeper.position + away_direction * 24.0
-		match_message = "GOLEIRO ESPALMA!" if is_blue else "GOLEIRO ADVERSARIO ESPALMA!""
+		match_message = "GOLEIRO ESPALMA!" if is_blue else "GOLEIRO ADVERSARIO ESPALMA!"
 
 func _update_ball(delta: float) -> void:
 	if blue_keeper_has_ball:
