@@ -127,7 +127,7 @@ func technical_factor(attribute: float) -> float:
 
 func effective_speed(base_speed: float) -> float:
 	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
-	return base_speed * (0.78 + pace / 210.0) * stamina_factor
+	return base_speed * (0.78 + sprint_speed / 210.0) * stamina_factor
 
 func stop() -> void:
 	velocity = Vector2.ZERO
