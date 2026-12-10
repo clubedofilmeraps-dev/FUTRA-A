@@ -1,10 +1,10 @@
 extends RefCounted
 
 # Identificadores simples de função para orientar futuras instruções táticas.
-const ROLE_GOALKEEPER := "goleiro"
-const ROLE_DEFENDER := "defensor"
-const ROLE_MIDFIELDER := "meio_campista"
-const ROLE_FORWARD := "atacante"
+const ROLE_GOALKEEPER := "goalkeeper"
+const ROLE_DEFENDER := "defender"
+const ROLE_MIDFIELDER := "midfielder"
+const ROLE_FORWARD := "forward"
 
 static func blue_roles() -> Array[String]:
 	return [
