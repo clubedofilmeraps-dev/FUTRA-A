@@ -14,7 +14,7 @@ var pace: float = 70.0
 var acceleration: float = 70.0
 var agility: float = 70.0
 var strength: float = 70.0
-var is_controlled: bool = true
+var is_controlled: bool = false
 var has_ball: bool = false
 
 func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forward", team: int = 0, number: int = 10) -> void:
