@@ -36,6 +36,7 @@ var blue_score := 0
 var red_score := 0
 var match_time := 0.0
 var match_finished := false
+var match_paused := false
 var blue_team: Array = []
 var red_team: Array = []
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
@@ -76,13 +77,21 @@ func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int
 	return roster
 
 func _process(delta: float) -> void:
-	tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
-	slide_timer = maxf(0.0, slide_timer - delta)
-	if not match_finished:
+	var pads := Input.get_connected_joypads()
+	var start_pressed := not pads.is_empty() and Input.is_joy_button_just_pressed(pads[0], JOY_BUTTON_START)
+	if Input.is_key_just_pressed(KEY_P) or start_pressed:
+		if not match_finished:
+			match_paused = not match_paused
+			match_message = "PAUSADO" if match_paused else "JOGO EM ANDAMENTO"
+	if Input.is_key_just_pressed(KEY_R):
+		_restart_match()
+	if not match_finished and not match_paused:
+		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
+		slide_timer = maxf(0.0, slide_timer - delta)
 		match_time += delta
 		if match_time >= MATCH_LENGTH:
 			match_finished = true
-			match_message = "FIM DE JOGO"
+			match_message = "FIM DE JOGO - R PARA REINICIAR"
 		else:
 			_update_user_player(delta)
 			_update_teammates(delta)
@@ -93,6 +102,34 @@ func _process(delta: float) -> void:
 			_resolve_player_spacing(delta)
 			_check_goal()
 	queue_redraw()
+
+func _restart_match() -> void:
+	blue_score = 0
+	red_score = 0
+	match_time = 0.0
+	match_finished = false
+	match_paused = false
+	user_player = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
+	user_player.is_controlled = true
+	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
+	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
+	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
+	ball_position = field_rect.get_center()
+	ball_velocity = Vector2.ZERO
+	ball_height = 0.0
+	ball_vertical_velocity = 0.0
+	facing = Vector2.RIGHT
+	possession_side = -1
+	possession_index = -1
+	opponent_decision_timer = 0.0
+	teammate_decision_timer = 0.0
+	blue_keeper_has_ball = false
+	red_keeper_has_ball = false
+	keeper_hold_timer = 0.0
+	tackle_cooldown = 0.0
+	slide_timer = 0.0
+	match_message = "APITO INICIAL"
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -762,8 +799,8 @@ func _draw() -> void:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "LS/WASD mover | RT/SHIFT correr | A/J passe | X/K alto | Y/L enfiada | B/I chute | RB+B chapa | LB+B cavadinha | LT+B trivela | LB+RB+B potente | Defesa: A conter, B desarme, RB+B forte, X carrinho, RB+X forte | LB/TAB trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LINE)
-		draw_string(font, Vector2(900.0, 35.0), match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "LS/WASD mover | RT/SHIFT correr | A/J passe | X/K alto | Y/L enfiada | B/I chute | RB+B chapa | LB+B cavadinha | LT+B trivela | LB+RB+B potente | Defesa: A conter, B desarme, X carrinho | LB/TAB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LINE)
+		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
 	if is_user:
