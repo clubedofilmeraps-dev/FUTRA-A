@@ -41,11 +41,15 @@ var opponent_decision_timer := 0.0
 var blue_carrier_facing := Vector2.RIGHT
 var red_carrier_facing := Vector2.LEFT
 var last_pass_style := "PASSE"
+var tackle_cooldown := 0.0
+var slide_timer := 0.0
 
 func _ready() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
+	slide_timer = maxf(0.0, slide_timer - delta)
 	if not match_finished:
 		match_time += delta
 		if match_time >= MATCH_LENGTH:
@@ -65,7 +69,7 @@ func _update_user_player(delta: float) -> void:
 	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if movement.length_squared() > 0.001:
 		facing = movement.normalized()
-		player_position += movement * PLAYER_SPEED * delta
+		player_position += movement * (PLAYER_SPEED + (105.0 if slide_timer > 0.0 else 0.0)) * delta
 	player_position = _clamp_player(player_position)
 
 	var pads := Input.get_connected_joypads()
@@ -76,6 +80,7 @@ func _update_user_player(delta: float) -> void:
 	var through_pass_pressed := Input.is_key_pressed(KEY_V) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_Y))
 	var driven_pass_pressed := Input.is_key_pressed(KEY_Z) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	var tackle_pressed := Input.is_key_pressed(KEY_C) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_B))
+	var slide_pressed := (Input.is_key_pressed(KEY_SHIFT) and Input.is_key_pressed(KEY_C)) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_STICK))
 	var switch_pressed := Input.is_key_pressed(KEY_Q) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
 	if switch_pressed and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.25:
 		_switch_controlled_player()
@@ -95,8 +100,10 @@ func _update_user_player(delta: float) -> void:
 		_pass_to_teammate(2)
 	elif pass_pressed and possession_side == 0:
 		_pass_to_teammate(0)
-	elif tackle_pressed:
-		_try_tackle()
+	elif slide_pressed and tackle_cooldown <= 0.0:
+		_try_tackle(true)
+	elif tackle_pressed and tackle_cooldown <= 0.0:
+		_try_tackle(false)
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var target := player_position + facing * 150.0
@@ -133,14 +140,24 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	_release_ball(direction * speed)
 	match_message = last_pass_style + "!"
 
-func _try_tackle() -> void:
+func _try_tackle(is_slide: bool = false) -> void:
+	tackle_cooldown = 0.72 if is_slide else 0.42
+	if is_slide:
+		slide_timer = 0.32
+		match_message = "CARRINHO!"
+	else:
+		match_message = "DESARME!"
+	var reach := 60.0 if is_slide else 43.0
 	for i in range(red_team.size()):
-		if player_position.distance_to(red_team[i]) < 42.0:
+		var distance := player_position.distance_to(red_team[i])
+		if distance < reach:
 			var direction := (player_position - red_team[i]).normalized()
-			if possession_side == 2 or red_team[i].distance_to(ball_position) < 30.0:
+			var ball_is_playable := red_team[i].distance_to(ball_position) < (43.0 if is_slide else 30.0)
+			if possession_side == 2 or ball_is_playable:
 				_set_possession(0, -1)
 				ball_position = player_position + direction * 22.0
-				match_message = "DESARME!"
+				if is_slide:
+					player_position = _clamp_player(player_position + facing * 18.0)
 			return
 
 func _update_teammates(delta: float) -> void:
@@ -358,7 +375,7 @@ func _draw() -> void:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X | Enfiada: V/Y | Passe forte: Z/LB | Desarme: C/B | Trocar: Q/RB", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X | Enfiada: V/Y | Passe forte: Z/LB | Desarme: C/B | Carrinho: Shift+C/LS | Trocar: Q/RB", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
 		draw_string(font, Vector2(900.0, 35.0), match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
