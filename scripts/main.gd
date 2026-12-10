@@ -33,6 +33,9 @@ var red_keeper := Vector2(1165.0, 360.0)
 var match_message := "APITO INICIAL"
 var last_switch_time := 0.0
 var selected_blue_index := -1
+var possession_side := -1 # -1 solta, 0 controlado, 1 companheiro, 2 adversario
+var possession_index := -1
+var opponent_decision_timer := 0.0
 
 func _ready() -> void:
 	queue_redraw()
@@ -71,14 +74,15 @@ func _update_user_player(delta: float) -> void:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
-	if player_position.distance_to(ball_position) < 31.0 and ball_velocity.length() < 95.0:
-		ball_position = player_position + facing * 23.0
+	if possession_side == -1 and player_position.distance_to(ball_position) < 29.0 and ball_velocity.length() < 125.0:
+		_set_possession(0, -1)
+	if possession_side == 0:
+		ball_position = player_position + facing * 22.0
 		ball_velocity = Vector2.ZERO
-	if shoot_pressed and player_position.distance_to(ball_position) < 48.0:
-		ball_position = player_position + facing * 24.0
-		ball_velocity = facing * KICK_SPEED
+	if shoot_pressed and possession_side == 0:
+		_release_ball(facing * KICK_SPEED)
 		match_message = "CHUTE!"
-	elif pass_pressed and player_position.distance_to(ball_position) < 48.0:
+	elif pass_pressed and possession_side == 0:
 		_pass_to_teammate()
 	elif tackle_pressed:
 		_try_tackle()
@@ -94,29 +98,43 @@ func _pass_to_teammate() -> void:
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
-	ball_velocity = direction * PASS_SPEED
+	_release_ball(direction * PASS_SPEED)
 	match_message = "PASSE!"
 
 func _try_tackle() -> void:
 	for i in range(red_team.size()):
 		if player_position.distance_to(red_team[i]) < 42.0:
 			var direction := (player_position - red_team[i]).normalized()
-			ball_position = player_position + direction * 22.0
-			ball_velocity = direction * 170.0
-			match_message = "DESARME!"
+			if possession_side == 2 or red_team[i].distance_to(ball_position) < 30.0:
+				_set_possession(0, -1)
+				ball_position = player_position + direction * 22.0
+				match_message = "DESARME!"
 			return
 
 func _update_teammates(delta: float) -> void:
 	var bases: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
+	var blue_chaser := -1
+	var nearest := INF
+	if possession_side == -1 or possession_side == 2:
+		for i in range(blue_team.size()):
+			var d := blue_team[i].distance_to(ball_position)
+			if d < nearest:
+				nearest = d
+				blue_chaser = i
 	for i in range(blue_team.size()):
 		var target: Vector2 = bases[i]
-		if ball_position.x > 430.0:
+		if i == blue_chaser:
+			target = ball_position
+		elif ball_position.x > 430.0:
 			target.x += 55.0
-		if ball_position.y < 300.0:
-			target.y += 25.0
-		elif ball_position.y > 420.0:
-			target.y -= 25.0
-		blue_team[i] = _clamp_player(blue_team[i].move_toward(target, AI_SPEED * delta))
+		if i != blue_chaser:
+			if ball_position.y < 300.0:
+				target.y += 25.0
+			elif ball_position.y > 420.0:
+				target.y -= 25.0
+		blue_team[i] = _clamp_player(blue_team[i].move_toward(target, (AI_SPEED if i == blue_chaser else AI_SPEED * 0.72) * delta))
+		if i == blue_chaser and possession_side == -1 and blue_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
+			_set_possession(1, i)
 
 func _update_opponents(delta: float) -> void:
 	var nearest_index := 0
@@ -128,15 +146,18 @@ func _update_opponents(delta: float) -> void:
 			nearest_index = i
 	for i in range(red_team.size()):
 		var red_bases: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
-		var target: Vector2 = ball_position if i == nearest_index else red_bases[i]
+		var target: Vector2 = ball_position if i == nearest_index and possession_side != 2 else red_bases[i]
 		if i != nearest_index and ball_position.x > 760.0:
 			target.x -= 70.0
 		red_team[i] = _clamp_player(red_team[i].move_toward(target, (AI_SPEED if i == nearest_index else AI_SPEED * 0.55) * delta))
-		if red_team[i].distance_to(ball_position) < 24.0 and ball_velocity.length() < 250.0:
-			var direction := (Vector2.LEFT + Vector2(randf_range(-0.22, 0.22), randf_range(-0.28, 0.28))).normalized()
-			ball_position = red_team[i] + direction * 23.0
-			ball_velocity = direction * KICK_SPEED * 0.72
-			match_message = "ADVERSARIO COM A BOLA"
+		if i == nearest_index and possession_side != 2 and red_team[i].distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
+			_set_possession(2, i)
+		if possession_side == 2 and possession_index == i:
+			ball_position = red_team[i] + Vector2.LEFT * 21.0
+			opponent_decision_timer += delta
+			if opponent_decision_timer > 1.1:
+				_release_ball((Vector2.LEFT + Vector2(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25))).normalized() * KICK_SPEED * 0.78)
+				match_message = "ADVERSARIO FINALIZA"
 
 func _update_goalkeepers(delta: float) -> void:
 	var center_y := field_rect.get_center().y
@@ -145,13 +166,25 @@ func _update_goalkeepers(delta: float) -> void:
 	blue_keeper.y = move_toward(blue_keeper.y, blue_target_y, KEEPER_SPEED * delta)
 	red_keeper.y = move_toward(red_keeper.y, red_target_y, KEEPER_SPEED * delta)
 	if blue_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x < 0.0:
-		ball_velocity = Vector2.RIGHT * KICK_SPEED * 0.65
+		_release_ball(Vector2.RIGHT * KICK_SPEED * 0.65)
 		match_message = "DEFESA DO GOLEIRO!"
 	if red_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x > 0.0:
-		ball_velocity = Vector2.LEFT * KICK_SPEED * 0.65
+		_release_ball(Vector2.LEFT * KICK_SPEED * 0.65)
 		match_message = "DEFESA DO GOLEIRO!"
 
 func _update_ball(delta: float) -> void:
+	if possession_side == 0:
+		ball_position = player_position + facing * 22.0
+		ball_velocity = Vector2.ZERO
+		return
+	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
+		ball_position = blue_team[possession_index] + Vector2.RIGHT * 22.0
+		ball_velocity = Vector2.ZERO
+		return
+	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+		ball_position = red_team[possession_index] + Vector2.LEFT * 22.0
+		ball_velocity = Vector2.ZERO
+		return
 	ball_position += ball_velocity * delta
 	ball_velocity = ball_velocity.move_toward(Vector2.ZERO, BALL_FRICTION * delta)
 	var top := field_rect.position.y + BALL_RADIUS
@@ -179,10 +212,25 @@ func _check_goal() -> void:
 
 func _reset_after_goal(message: String) -> void:
 	match_message = message
+	possession_side = -1
+	possession_index = -1
+	opponent_decision_timer = 0.0
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
 	player_position = Vector2(570.0, 360.0)
 	facing = Vector2.RIGHT
+
+func _set_possession(side: int, index: int) -> void:
+	possession_side = side
+	possession_index = index
+	ball_velocity = Vector2.ZERO
+	opponent_decision_timer = 0.0
+
+func _release_ball(velocity: Vector2) -> void:
+	possession_side = -1
+	possession_index = -1
+	ball_velocity = velocity
+	opponent_decision_timer = 0.0
 
 func _switch_controlled_player() -> void:
 	if blue_team.is_empty():
