@@ -442,9 +442,9 @@ func _keeper_save_reach(keeper) -> float:
 	return 20.0 + ability * 0.13
 
 func _keeper_attempt_save(keeper, is_blue: bool) -> void:
-	var handling_factor: float = keeper.technical_factor(keeper.gk_handling)
-	var reflex_factor: float = keeper.technical_factor(keeper.gk_reflexes)
-	var catch_chance := clampf(0.34 + handling_factor * 0.42 + reflex_factor * 0.18, 0.45, 0.90)
+	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
+	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
+	var catch_chance := clampf(0.25 + handling_factor * 0.40 + reflex_factor * 0.20, 0.35, 0.88)
 	if randf() <= catch_chance:
 		if is_blue:
 			blue_keeper_has_ball = true
