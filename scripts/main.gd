@@ -333,11 +333,11 @@ func _update_teammates(delta: float) -> void:
 				target.y += 25.0
 			elif ball_position.y > 420.0:
 				target.y -= 25.0
-		var move_speed := AI_SPEED * 0.72
+		var move_speed := blue_team[i].effective_speed(AI_SPEED * 0.72)
 		if i == blue_chaser:
-			move_speed = AI_SPEED * (1.18 if second_defender_press else 1.0)
+			move_speed = blue_team[i].effective_speed(AI_SPEED * (1.18 if second_defender_press else 1.0))
 		if possession_side == 1 and possession_index == i:
-			move_speed = AI_SPEED * 0.82
+			move_speed = blue_team[i].effective_speed(AI_SPEED * 0.82)
 		var previous_position: Vector2 = blue_team[i].position
 		blue_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		blue_team[i].velocity = (blue_team[i].position - previous_position) / maxf(delta, 0.0001)
@@ -367,11 +367,11 @@ func _update_opponents(delta: float) -> void:
 			target = ball_position
 		elif i != nearest_index and ball_position.x > 760.0:
 			target.x -= 70.0
-		var move_speed := AI_SPEED * 0.55
+		var move_speed := red_team[i].effective_speed(AI_SPEED * 0.55)
 		if i == nearest_index:
-			move_speed = AI_SPEED
+			move_speed = red_team[i].effective_speed(AI_SPEED)
 		if possession_side == 2 and possession_index == i:
-			move_speed = AI_SPEED * 0.78
+			move_speed = red_team[i].effective_speed(AI_SPEED * 0.78)
 		var previous_position: Vector2 = red_team[i].position
 		red_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		red_team[i].velocity = (red_team[i].position - previous_position) / maxf(delta, 0.0001)
@@ -400,7 +400,7 @@ func _update_goalkeepers(delta: float) -> void:
 			var nearest_teammate := Vector2.ZERO
 			var nearest_distance := INF
 			var roster: Array = blue_team if blue_keeper_has_ball else red_team
-			var keeper_position := blue_keeper if blue_keeper_has_ball else red_keeper
+			var keeper_position: Vector2 = blue_keeper.position if blue_keeper_has_ball else red_keeper.position
 			for teammate in roster:
 				var d := keeper_position.distance_to(teammate.position)
 				if d < nearest_distance:
@@ -417,11 +417,11 @@ func _update_goalkeepers(delta: float) -> void:
 	var center_y := field_rect.get_center().y
 	var blue_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
-	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, KEEPER_SPEED * delta)
+	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, blue_keeper.effective_speed(KEEPER_SPEED) * delta)
 	if keeper_rushing:
 		var rush_target := ball_position + Vector2(24.0, 0.0)
-		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), KEEPER_SPEED * 1.65 * delta)
-	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, KEEPER_SPEED * delta)
+		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
+	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, red_keeper.effective_speed(KEEPER_SPEED) * delta)
 	if possession_side == -1 and ball_height < 34.0 and blue_keeper.position.distance_to(ball_position) < 29.0 and ball_velocity.x < 0.0:
 		blue_keeper_has_ball = true
 		red_keeper_has_ball = false
