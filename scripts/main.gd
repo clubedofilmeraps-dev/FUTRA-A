@@ -62,6 +62,7 @@ var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
 
 func _ready() -> void:
+	user_player.is_controlled = true
 	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
 	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
 	queue_redraw()
