@@ -227,7 +227,7 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	var execution_quality: float = user_player.technical_factor(shot_attribute)
 	var power_quality: float = user_player.technical_factor(user_player.shot_power)
 	var speed := KICK_SPEED * power * (0.72 + power_quality * 0.28)
-	var execution_error := (1.0 - execution_quality) * 0.20
+	var execution_error := clampf((1.0 - execution_quality) * 0.20, 0.0, 0.20)
 	if execution_error > 0.001:
 		direction = direction.rotated(randf_range(-execution_error, execution_error))
 	if chip:
@@ -264,7 +264,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			pass_attribute = user_player.short_passing
 	var pass_quality: float = user_player.technical_factor(pass_attribute)
 	var speed := PASS_SPEED * pass_quality
-	var pass_error := (1.0 - pass_quality) * 0.16
+	var pass_error := clampf((1.0 - pass_quality) * 0.16, 0.0, 0.16)
 	if pass_error > 0.001:
 		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
@@ -438,7 +438,7 @@ func _teammate_make_decision(index: int) -> void:
 	if distance_to_goal < 340.0 and pressure > 42.0:
 		var shot_direction := (goal - carrier.position).normalized()
 		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
-		var shot_error: float = (1.0 - carrier.technical_factor(shot_skill)) * 0.19
+		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.19, 0.0, 0.19)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
 		_release_ball(shot_direction * KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.84)
 		match_message = "COMPANHEIRO FINALIZA"
@@ -475,7 +475,7 @@ func _opponent_make_decision(index: int) -> void:
 	if distance_to_goal < 410.0 or pressure < 58.0:
 		var shot_direction := (goal - carrier.position).normalized()
 		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
-		var shot_error: float = (1.0 - carrier.technical_factor(shot_skill)) * 0.22
+		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.22, 0.0, 0.22)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
 		var shot_speed: float = KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.80
 		_release_ball(shot_direction * shot_speed)
@@ -530,17 +530,20 @@ func _update_goalkeepers(delta: float) -> void:
 			blue_keeper_has_ball = false
 			red_keeper_has_ball = false
 			keeper_hold_timer = 0.0
-			_release_ball(outlet * PASS_SPEED * 1.12, 45.0)
+			var keeper_distribution: float = blue_keeper.gk_kicking if not red_keeper_has_ball else red_keeper.gk_kicking
+			_release_ball(outlet * PASS_SPEED * (0.80 + keeper_distribution / 220.0), 45.0)
 			match_message = "GOLEIRO REPÕE A BOLA"
 		return
 	var center_y := field_rect.get_center().y
 	var blue_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
+	blue_target_y = lerpf(center_y, blue_target_y, clampf(blue_keeper.gk_positioning / 90.0, 0.55, 1.0))
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
-	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, blue_keeper.effective_speed(KEEPER_SPEED) * delta)
+	red_target_y = lerpf(center_y, red_target_y, clampf(red_keeper.gk_positioning / 90.0, 0.55, 1.0))
+	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, blue_keeper.effective_speed(KEEPER_SPEED * (0.80 + blue_keeper.gk_positioning / 250.0)) * delta)
 	if keeper_rushing:
 		var rush_target := ball_position + Vector2(24.0, 0.0)
 		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
-	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, red_keeper.effective_speed(KEEPER_SPEED) * delta)
+	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, red_keeper.effective_speed(KEEPER_SPEED * (0.80 + red_keeper.gk_positioning / 250.0)) * delta)
 	if possession_side == -1 and ball_height < 34.0 and ball_velocity.x < 0.0 and blue_keeper.position.distance_to(ball_position) < _keeper_save_reach(blue_keeper):
 		_keeper_attempt_save(blue_keeper, true)
 	elif possession_side == -1 and ball_height < 34.0 and ball_velocity.x > 0.0 and red_keeper.position.distance_to(ball_position) < _keeper_save_reach(red_keeper):
@@ -607,12 +610,18 @@ func _update_ball(delta: float) -> void:
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
 		for i in range(red_team.size()):
-			if red_team[i].position.distance_to(user_player.position) < 22.0:
-				_set_possession(-1, -1)
-				ball_position = (user_player.position + red_team[i].position) * 0.5
-				ball_velocity = (red_team[i].position - user_player.position).normalized() * 105.0
-				match_message = "DISPUTA FÍSICA!"
-				return
+			var opponent = red_team[i]
+			var contact_distance: float = opponent.position.distance_to(user_player.position)
+			if contact_distance < 23.0:
+				var defensive_skill: float = (opponent.standing_tackle + opponent.defensive_awareness + opponent.aggression) / 3.0
+				var ball_protection: float = (user_player.ball_control + user_player.composure + user_player.strength) / 3.0
+				var steal_chance: float = clampf(0.30 + (defensive_skill - ball_protection) / 180.0, 0.12, 0.48)
+				if randf() <= steal_chance:
+					_set_possession(-1, -1)
+					ball_position = (user_player.position + opponent.position) * 0.5
+					ball_velocity = (opponent.position - user_player.position).normalized() * 105.0
+					match_message = "DISPUTA FÍSICA: BOLA DIVIDIDA!"
+					return
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
 		if user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
 			var pressure := (user_player.position - red_team[possession_index].position).normalized()
