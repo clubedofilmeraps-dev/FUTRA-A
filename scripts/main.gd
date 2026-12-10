@@ -31,6 +31,8 @@ var red_team: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,28
 var blue_keeper := Vector2(115.0, 360.0)
 var red_keeper := Vector2(1165.0, 360.0)
 var match_message := "APITO INICIAL"
+var last_switch_time := 0.0
+var selected_blue_index := -1
 
 func _ready() -> void:
 	queue_redraw()
@@ -47,6 +49,7 @@ func _process(delta: float) -> void:
 			_update_opponents(delta)
 			_update_goalkeepers(delta)
 			_update_ball(delta)
+			_resolve_player_spacing(delta)
 			_check_goal()
 	queue_redraw()
 
@@ -57,12 +60,22 @@ func _update_user_player(delta: float) -> void:
 		player_position += movement * PLAYER_SPEED * delta
 	player_position = _clamp_player(player_position)
 
-	var controller := Input.get_connected_joypads().size() > 0
-	var shoot_pressed := Input.is_action_just_pressed("ui_accept") or (controller and Input.is_joy_button_pressed(Input.get_connected_joypads()[0], JOY_BUTTON_A))
-	var pass_pressed := Input.is_key_pressed(KEY_X) or (controller and Input.is_joy_button_pressed(Input.get_connected_joypads()[0], JOY_BUTTON_X))
-	var tackle_pressed := Input.is_key_pressed(KEY_C) or (controller and Input.is_joy_button_pressed(Input.get_connected_joypads()[0], JOY_BUTTON_B))
+	var pads := Input.get_connected_joypads()
+	var controller := not pads.is_empty()
+	var pad := pads[0] if controller else -1
+	var shoot_pressed := Input.is_action_just_pressed("ui_accept") or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_A))
+	var pass_pressed := Input.is_key_pressed(KEY_X) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_X))
+	var tackle_pressed := Input.is_key_pressed(KEY_C) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_B))
+	var switch_pressed := Input.is_key_pressed(KEY_Q) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
+	if switch_pressed and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.25:
+		_switch_controlled_player()
+		last_switch_time = Time.get_ticks_msec() / 1000.0
 
+	if player_position.distance_to(ball_position) < 31.0 and ball_velocity.length() < 95.0:
+		ball_position = player_position + facing * 23.0
+		ball_velocity = Vector2.ZERO
 	if shoot_pressed and player_position.distance_to(ball_position) < 48.0:
+		ball_position = player_position + facing * 24.0
 		ball_velocity = facing * KICK_SPEED
 		match_message = "CHUTE!"
 	elif pass_pressed and player_position.distance_to(ball_position) < 48.0:
@@ -119,9 +132,10 @@ func _update_opponents(delta: float) -> void:
 		if i != nearest_index and ball_position.x > 760.0:
 			target.x -= 70.0
 		red_team[i] = _clamp_player(red_team[i].move_toward(target, (AI_SPEED if i == nearest_index else AI_SPEED * 0.55) * delta))
-		if red_team[i].distance_to(ball_position) < 27.0 and ball_velocity.length() < 300.0:
-			var direction := Vector2.LEFT + Vector2(randf_range(-0.18, 0.18), randf_range(-0.25, 0.25))
-			ball_velocity = direction.normalized() * KICK_SPEED * 0.8
+		if red_team[i].distance_to(ball_position) < 24.0 and ball_velocity.length() < 250.0:
+			var direction := (Vector2.LEFT + Vector2(randf_range(-0.22, 0.22), randf_range(-0.28, 0.28))).normalized()
+			ball_position = red_team[i] + direction * 23.0
+			ball_velocity = direction * KICK_SPEED * 0.72
 			match_message = "ADVERSARIO COM A BOLA"
 
 func _update_goalkeepers(delta: float) -> void:
@@ -170,6 +184,36 @@ func _reset_after_goal(message: String) -> void:
 	player_position = Vector2(570.0, 360.0)
 	facing = Vector2.RIGHT
 
+func _switch_controlled_player() -> void:
+	if blue_team.is_empty():
+		return
+	selected_blue_index = (selected_blue_index + 1) % blue_team.size()
+	var previous_position := player_position
+	player_position = blue_team[selected_blue_index]
+	blue_team[selected_blue_index] = previous_position
+	match_message = "CONTROLE: JOGADOR %d/10" % (selected_blue_index + 2)
+
+func _resolve_player_spacing(delta: float) -> void:
+	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
+	var all_positions: Array[Vector2] = [player_position, blue_keeper, red_keeper]
+	all_positions.append_array(blue_team)
+	all_positions.append_array(red_team)
+	for i in range(all_positions.size()):
+		for j in range(i + 1, all_positions.size()):
+			var offset: Vector2 = all_positions[j] - all_positions[i]
+			var distance := offset.length()
+			if distance > 0.001 and distance < PLAYER_RADIUS * 1.55:
+				var push := offset.normalized() * ((PLAYER_RADIUS * 1.55 - distance) * 0.5)
+				all_positions[i] -= push
+				all_positions[j] += push
+	player_position = _clamp_player(all_positions[0])
+	blue_keeper = _clamp_player(all_positions[1])
+	red_keeper = _clamp_player(all_positions[2])
+	for i in range(blue_team.size()):
+		blue_team[i] = _clamp_player(all_positions[i + 3])
+	for i in range(red_team.size()):
+		red_team[i] = _clamp_player(all_positions[i + 3 + blue_team.size()])
+
 func _clamp_player(position: Vector2) -> Vector2:
 	return Vector2(clampf(position.x, field_rect.position.x + PLAYER_RADIUS, field_rect.end.x - PLAYER_RADIUS), clampf(position.y, field_rect.position.y + PLAYER_RADIUS, field_rect.end.y - PLAYER_RADIUS))
 
@@ -202,7 +246,7 @@ func _draw() -> void:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X/X | Desarme: C/B", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "Mover: WASD/SETAS/ANALOGICO | Chutar: ESPACO/A | Passe: X | Desarme: C/B | Trocar: Q/RB", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LINE)
 		draw_string(font, Vector2(900.0, 35.0), match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
