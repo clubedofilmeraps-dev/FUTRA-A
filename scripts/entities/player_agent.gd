@@ -17,6 +17,37 @@ var strength: float = 70.0
 var passing: float = 70.0
 var shooting: float = 70.0
 var tackling: float = 70.0
+# EA FC-style detailed attributes (1-99); penalties is present for all positions.
+var sprint_speed: float = 70.0
+var attacking_positioning: float = 70.0
+var finishing: float = 70.0
+var shot_power: float = 70.0
+var long_shots: float = 70.0
+var volleys: float = 70.0
+var penalties: float = 70.0
+var crossing: float = 70.0
+var curve: float = 70.0
+var free_kick_accuracy: float = 70.0
+var long_passing: float = 70.0
+var short_passing: float = 70.0
+var vision: float = 70.0
+var balance: float = 70.0
+var reactions: float = 70.0
+var ball_control: float = 70.0
+var dribbling: float = 70.0
+var composure: float = 70.0
+var defensive_awareness: float = 70.0
+var heading_accuracy: float = 70.0
+var interceptions: float = 70.0
+var standing_tackle: float = 70.0
+var sliding_tackle: float = 70.0
+var jumping: float = 70.0
+var aggression: float = 70.0
+var gk_diving: float = 50.0
+var gk_handling: float = 50.0
+var gk_kicking: float = 50.0
+var gk_positioning: float = 50.0
+var gk_reflexes: float = 50.0
 var is_controlled: bool = false
 var has_ball: bool = false
 
@@ -27,23 +58,48 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 	shirt_number = number
 	match role:
 		"goalkeeper":
-			pace = 62.0
+			pace = 42.0
+			sprint_speed = 40.0
+			gk_diving = 76.0
+			gk_handling = 74.0
+			gk_kicking = 70.0
+			gk_positioning = 76.0
+			gk_reflexes = 78.0
+			penalties = 55.0
 			acceleration = 58.0
 			passing = 58.0
 			shooting = 25.0
 			tackling = 35.0
 		"defender":
 			pace = 66.0
+			defensive_awareness = 82.0
+			interceptions = 80.0
+			standing_tackle = 84.0
+			sliding_tackle = 82.0
+			heading_accuracy = 78.0
 			strength = 78.0
 			tackling = 84.0
 			passing = 64.0
 		"midfielder":
 			pace = 72.0
+			short_passing = 84.0
+			long_passing = 80.0
+			vision = 83.0
+			ball_control = 82.0
+			dribbling = 78.0
 			agility = 76.0
 			passing = 82.0
 			tackling = 68.0
 		"forward":
 			pace = 80.0
+			finishing = 86.0
+			attacking_positioning = 85.0
+			shot_power = 82.0
+			volleys = 78.0
+			long_shots = 76.0
+			penalties = 76.0
+			ball_control = 82.0
+			dribbling = 82.0
 			agility = 78.0
 			shooting = 84.0
 			passing = 68.0
