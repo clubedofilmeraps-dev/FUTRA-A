@@ -23,6 +23,8 @@ var field_rect := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
 var player_position := Vector2(570.0, 360.0)
 var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
+var ball_height := 0.0
+var ball_vertical_velocity := 0.0
 var facing := Vector2.RIGHT
 var blue_score := 0
 var red_score := 0
@@ -168,7 +170,7 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	var speed := KICK_SPEED * power
 	if chip:
 		speed *= 0.82
-	_release_ball(direction * speed)
+	_release_ball(direction * speed, 190.0 if chip else 0.0)
 	match_message = style + "!"
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
@@ -209,7 +211,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			last_pass_style = "ENFIADA FORTE"
 		_:
 			last_pass_style = "PASSE CURTO"
-	_release_ball(direction.normalized() * speed)
+	_release_ball(direction.normalized() * speed, 165.0 if pass_mode == 3 else 0.0)
 	match_message = last_pass_style + "!"
 
 func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
@@ -312,10 +314,10 @@ func _update_goalkeepers(delta: float) -> void:
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	blue_keeper.y = move_toward(blue_keeper.y, blue_target_y, KEEPER_SPEED * delta)
 	red_keeper.y = move_toward(red_keeper.y, red_target_y, KEEPER_SPEED * delta)
-	if blue_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x < 0.0:
+	if ball_height < 24.0 and blue_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x < 0.0:
 		_release_ball(Vector2.RIGHT * KICK_SPEED * 0.65)
 		match_message = "DEFESA DO GOLEIRO!"
-	if red_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x > 0.0:
+	if ball_height < 24.0 and red_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x > 0.0:
 		_release_ball(Vector2.LEFT * KICK_SPEED * 0.65)
 		match_message = "DEFESA DO GOLEIRO!"
 
@@ -334,6 +336,13 @@ func _update_ball(delta: float) -> void:
 		return
 	ball_position += ball_velocity * delta
 	ball_velocity = ball_velocity.move_toward(Vector2.ZERO, BALL_FRICTION * delta)
+	if ball_height > 0.0 or ball_vertical_velocity > 0.0:
+		ball_height += ball_vertical_velocity * delta
+		ball_vertical_velocity -= 430.0 * delta
+		if ball_height <= 0.0:
+			ball_height = 0.0
+			ball_vertical_velocity = 0.0
+			ball_velocity *= 0.88
 	var top := field_rect.position.y + BALL_RADIUS
 	var bottom := field_rect.end.y - BALL_RADIUS
 	if ball_position.y < top or ball_position.y > bottom:
@@ -350,10 +359,10 @@ func _update_ball(delta: float) -> void:
 
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
-	if ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
+	if ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
 		red_score += 1
 		_reset_after_goal("GOL DO ADVERSARIO!")
-	elif ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
+	elif ball_height < 24.0 and ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
 		blue_score += 1
 		_reset_after_goal("GOL DO SEU TIME!")
 
@@ -379,10 +388,12 @@ func _set_possession(side: int, index: int) -> void:
 	ball_velocity = Vector2.ZERO
 	opponent_decision_timer = 0.0
 
-func _release_ball(velocity: Vector2) -> void:
+func _release_ball(velocity: Vector2, lift: float = 0.0) -> void:
 	possession_side = -1
 	possession_index = -1
 	ball_velocity = velocity
+	ball_height = 0.0
+	ball_vertical_velocity = lift
 	opponent_decision_timer = 0.0
 
 func _switch_controlled_player() -> void:
@@ -440,8 +451,8 @@ func _draw() -> void:
 	_draw_player(blue_keeper, Color("#7bdff2"))
 	_draw_player(red_keeper, Color("#ffd166"))
 	_draw_player(player_position, BLUE, true)
-	draw_circle(ball_position, BALL_RADIUS + 2.0, Color("#172018"))
-	draw_circle(ball_position, BALL_RADIUS, BALL_COLOR)
+	draw_circle(ball_position + Vector2(0.0, 3.0), BALL_RADIUS + 2.0 + ball_height * 0.025, Color(0.04, 0.07, 0.05, 0.34))
+	draw_circle(ball_position - Vector2(0.0, ball_height), BALL_RADIUS + ball_height * 0.018, BALL_COLOR)
 	var font := ThemeDB.fallback_font
 	if font:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
