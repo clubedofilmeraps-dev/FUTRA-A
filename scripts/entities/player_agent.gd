@@ -7,8 +7,9 @@ var velocity: Vector2 = Vector2.ZERO
 var role: String
 var team_id: int
 var shirt_number: int
-var stamina: float = 100.0
+var stamina: float = 100.0 # Fôlego atual durante a partida (estado dinâmico).
 var max_stamina: float = 100.0
+var stamina_rating: float = 70.0 # Atributo-base EA FC (1-99).
 var max_speed: float = 250.0
 var pace: float = 70.0
 var acceleration: float = 70.0
@@ -59,6 +60,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 	shirt_number = number
 	match role:
 		"goalkeeper":
+			stamina_rating = 62.0
 			pace = 42.0
 			sprint_speed = 40.0
 			gk_diving = 76.0
@@ -73,6 +75,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			shooting = 25.0
 			tackling = 35.0
 		"defender":
+			stamina_rating = 72.0
 			pace = 66.0
 			defensive_awareness = 82.0
 			interceptions = 80.0
@@ -83,6 +86,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			tackling = 84.0
 			passing = 64.0
 		"midfielder":
+			stamina_rating = 82.0
 			pace = 72.0
 			short_passing = 84.0
 			long_passing = 80.0
@@ -93,6 +97,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			passing = 82.0
 			tackling = 68.0
 		"forward":
+			stamina_rating = 76.0
 			pace = 80.0
 			finishing = 86.0
 			attacking_positioning = 85.0
@@ -114,9 +119,9 @@ func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinti
 	var speed := effective_speed(base_speed)
 	if sprinting and normalized_direction != Vector2.ZERO and stamina > 0.0:
 		speed *= 1.42
-		stamina = maxf(0.0, stamina - (15.0 + (100.0 - acceleration) * 0.08) * delta)
+		stamina = maxf(0.0, stamina - (18.0 - stamina_rating * 0.08) * delta)
 	else:
-		stamina = minf(max_stamina, stamina + (5.0 + acceleration * 0.045) * delta)
+		stamina = minf(max_stamina, stamina + (4.0 + stamina_rating * 0.06) * delta)
 	var target_velocity := normalized_direction * speed
 	var response := (0.65 + acceleration / 100.0) * 520.0
 	velocity = velocity.move_toward(target_velocity, response * delta)
