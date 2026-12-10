@@ -53,13 +53,15 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinting: bool = false) -> void:
 	var normalized_direction := direction.normalized() if direction.length_squared() > 0.001 else Vector2.ZERO
 	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
-	var speed := base_speed * stamina_factor
+	var speed := effective_speed(base_speed)
 	if sprinting and normalized_direction != Vector2.ZERO and stamina > 0.0:
 		speed *= 1.42
-		stamina = maxf(0.0, stamina - 18.0 * delta)
+		stamina = maxf(0.0, stamina - (15.0 + (100.0 - acceleration) * 0.08) * delta)
 	else:
-		stamina = minf(max_stamina, stamina + 8.0 * delta)
-	velocity = normalized_direction * speed
+		stamina = minf(max_stamina, stamina + (5.0 + acceleration * 0.045) * delta)
+	var target_velocity := normalized_direction * speed
+	var response := (0.65 + acceleration / 100.0) * 520.0
+	velocity = velocity.move_toward(target_velocity, response * delta)
 	position += velocity * delta
 
 func technical_factor(attribute: float) -> float:
@@ -67,7 +69,7 @@ func technical_factor(attribute: float) -> float:
 
 func effective_speed(base_speed: float) -> float:
 	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
-	return base_speed * (0.82 + pace / 250.0) * stamina_factor
+	return base_speed * (0.78 + pace / 210.0) * stamina_factor
 
 func stop() -> void:
 	velocity = Vector2.ZERO
