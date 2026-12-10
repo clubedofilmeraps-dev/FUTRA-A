@@ -210,7 +210,10 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	var direction := facing
 	if curve:
 		direction = direction.rotated(0.10 if facing.y <= 0.0 else -0.10)
-	var speed := KICK_SPEED * power
+	var speed := KICK_SPEED * power * user_player.technical_factor(user_player.shooting)
+	var execution_error := (1.0 - user_player.technical_factor(user_player.shooting)) * 0.16
+	if execution_error > 0.001:
+		direction = direction.rotated(randf_range(-execution_error, execution_error))
 	if chip:
 		speed *= 0.82
 	_release_ball(direction * speed, 190.0 if chip else 0.0)
@@ -233,7 +236,10 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
-	var speed := PASS_SPEED
+	var speed := PASS_SPEED * user_player.technical_factor(user_player.passing)
+	var pass_error := (1.0 - user_player.technical_factor(user_player.passing)) * 0.13
+	if pass_error > 0.001:
+		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
 		1:
 			speed = THROUGH_PASS_SPEED
@@ -278,21 +284,23 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	var ball_is_playable := red_team[best_index].position.distance_to(ball_position) < (48.0 if is_slide else 34.0)
 	var toward_opponent := (red_team[best_index].position - user_player.position).normalized()
 	var timing_alignment := facing.dot(toward_opponent)
-	var success_chance := 0.22 + (0.34 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
+	var success_chance := 0.12 + (0.18 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
+	success_chance += user_player.technical_factor(user_player.tackling) * 0.18
+	success_chance += clampf(user_player.strength / 100.0, 0.0, 1.0) * 0.08
 	if hard:
 		success_chance += 0.08
 	if timing_alignment < -0.25:
 		success_chance -= 0.18
 	if best_distance > reach * 0.78:
 		success_chance -= 0.12
-	if carrier_is_target or (ball_is_playable and success_chance >= 0.48):
+	if ball_is_playable and randf() <= clampf(success_chance, 0.08, 0.88):
 		_set_possession(0, -1)
 		ball_position = user_player.position + facing * 20.0
 		match_message = "DESARME LIMPO!" if not is_slide else "CARRINHO: BOLA RECUPERADA!"
 		if is_slide:
 			user_player.position = _clamp_player(user_player.position + facing * 14.0)
 	else:
-		if best_distance < reach * 0.72:
+		if best_distance < reach * 0.72 and randf() < 0.72:
 			_set_possession(-1, -1)
 			ball_position = (user_player.position + red_team[best_index].position) * 0.5
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
