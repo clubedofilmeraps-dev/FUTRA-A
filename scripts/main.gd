@@ -186,7 +186,7 @@ func _update_user_player(delta: float) -> void:
 		elif b_just_pressed:
 			var close_to_opponent := false
 			for opponent in red_team:
-				if user_player.position.distance_to(opponent) < 38.0:
+				if user_player.position.distance_to(opponent.position) < 38.0:
 					close_to_opponent = true
 					break
 			_shoot_ball("BICO" if close_to_opponent else "PEITO DO PÉ", 1.0)
@@ -338,7 +338,10 @@ func _update_teammates(delta: float) -> void:
 			move_speed = AI_SPEED * (1.18 if second_defender_press else 1.0)
 		if possession_side == 1 and possession_index == i:
 			move_speed = AI_SPEED * 0.82
-		blue_team[i].position = TeamMovement.move_player(blue_team[i].position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		var previous_position: Vector2 = blue_team[i].position
+		blue_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		blue_team[i].velocity = (blue_team[i].position - previous_position) / maxf(delta, 0.0001)
+		blue_team[i].stamina = minf(blue_team[i].max_stamina, blue_team[i].stamina + 8.0 * delta)
 		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
 			_set_possession(1, i)
 
@@ -369,7 +372,10 @@ func _update_opponents(delta: float) -> void:
 			move_speed = AI_SPEED
 		if possession_side == 2 and possession_index == i:
 			move_speed = AI_SPEED * 0.78
-		red_team[i].position = TeamMovement.move_player(red_team[i].position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		var previous_position: Vector2 = red_team[i].position
+		red_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
+		red_team[i].velocity = (red_team[i].position - previous_position) / maxf(delta, 0.0001)
+		red_team[i].stamina = minf(red_team[i].max_stamina, red_team[i].stamina + 8.0 * delta)
 		if i == nearest_index and possession_side != 2 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
