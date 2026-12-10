@@ -490,6 +490,7 @@ func _reset_after_goal(message: String) -> void:
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
 	user_player.position = Vector2(570.0, 360.0)
+	user_player.stop()
 	facing = Vector2.RIGHT
 	blue_team = MatchFormations.blue_outfield()
 	red_team = MatchFormations.red_outfield()
