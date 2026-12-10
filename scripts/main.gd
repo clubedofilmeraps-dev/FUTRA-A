@@ -105,6 +105,7 @@ func _update_user_player(delta: float) -> void:
 	var a_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_A)) or Input.is_key_just_pressed(KEY_J)
 	var b_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_B)) or Input.is_key_just_pressed(KEY_I)
 	var x_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_X)) or Input.is_key_just_pressed(KEY_K)
+	var y_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_Y)) or Input.is_key_just_pressed(KEY_L)
 	var switch_just_pressed := Input.is_key_just_pressed(KEY_TAB) or (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
@@ -115,25 +116,25 @@ func _update_user_player(delta: float) -> void:
 	if possession_side == 0:
 		ball_position = player_position + facing * 22.0
 		ball_velocity = Vector2.ZERO
-		if a_pressed and not lb and not rb and not lt:
+		if a_just_pressed and not lb and not rb and not lt:
 			_pass_to_teammate(0)
-		elif a_pressed and rb:
+		elif a_just_pressed and rb:
 			_pass_to_teammate(2)
 		elif a_pressed and lt:
 			_pass_to_teammate(4)
-		elif y_pressed and lb and rb:
+		elif y_just_pressed and lb and rb:
 			_pass_to_teammate(5)
 		elif y_pressed and lb:
 			_pass_to_teammate(3)
-		elif y_pressed:
+		elif y_just_pressed:
 			_pass_to_teammate(1)
-		elif x_pressed and lb:
+		elif x_just_pressed and lb:
 			_pass_to_teammate(3)
 		elif x_pressed and rb:
 			_pass_to_teammate(2)
-		elif x_pressed:
+		elif x_just_pressed:
 			_pass_to_teammate(3)
-		elif b_pressed and lb and rb:
+		elif b_just_pressed and lb and rb:
 			_shoot_ball("CHUTE POTENTE", 1.22)
 		elif b_pressed and lt:
 			_shoot_ball("TRIVELA", 0.94, true)
@@ -141,7 +142,7 @@ func _update_user_player(delta: float) -> void:
 			_shoot_ball("CAVADINHA", 0.78, false, true)
 		elif b_pressed and rb:
 			_shoot_ball("CHAPA / FATIADA", 0.90, true)
-		elif b_pressed:
+		elif b_just_pressed:
 			var close_to_opponent := false
 			for opponent in red_team:
 				if player_position.distance_to(opponent) < 38.0:
