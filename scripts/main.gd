@@ -73,6 +73,9 @@ func _key_down(key: Key) -> bool:
 
 func _update_user_player(delta: float) -> void:
 	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var wasd := Vector2(float(_key_down(KEY_D)) - float(_key_down(KEY_A)), float(_key_down(KEY_S)) - float(_key_down(KEY_W)))
+	if wasd.length_squared() > 0.001:
+		movement = wasd.normalized()
 	var pads := Input.get_connected_joypads()
 	var controller := not pads.is_empty()
 	var pad := pads[0] if controller else -1
@@ -97,7 +100,6 @@ func _update_user_player(delta: float) -> void:
 	var b_pressed := (controller and _pad_button(pad, JOY_BUTTON_B)) or _key_down(KEY_I)
 	var x_pressed := (controller and _pad_button(pad, JOY_BUTTON_X)) or _key_down(KEY_K)
 	var y_pressed := (controller and _pad_button(pad, JOY_BUTTON_Y)) or _key_down(KEY_L)
-	var a_just := (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_A) and not Input.is_joy_button_pressed(pad, JOY_BUTTON_A) == false) or Input.is_key_pressed(KEY_J)
 	var switch_pressed := Input.is_key_pressed(KEY_TAB) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	if switch_pressed and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.35:
 		if possession_side != 0:
