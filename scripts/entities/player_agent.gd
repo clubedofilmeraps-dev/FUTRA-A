@@ -113,6 +113,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			tackling = 48.0
 	max_speed = 175.0 + sprint_speed * 1.05
 	_apply_individual_variation()
+	max_speed = 175.0 + sprint_speed * 1.05
 
 func _apply_individual_variation() -> void:
 	# Variações determinísticas por camisa/equipe: cada atleta deixa de ser uma cópia.
