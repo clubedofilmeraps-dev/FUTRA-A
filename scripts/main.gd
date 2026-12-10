@@ -1,5 +1,8 @@
 extends Node2D
 
+const BallPhysics = preload("res://scripts/systems/ball_physics.gd")
+const MatchFormations = preload("res://scripts/data/match_formations.gd")
+
 const BACKGROUND := Color("#101b16")
 const FIELD := Color("#246b43")
 const LINE := Color("#e8f2e9")
@@ -30,8 +33,8 @@ var blue_score := 0
 var red_score := 0
 var match_time := 0.0
 var match_finished := false
-var blue_team: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
-var red_team: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
+var blue_team: Array[Vector2] = MatchFormations.blue_outfield()
+var red_team: Array[Vector2] = MatchFormations.red_outfield()
 var blue_keeper := Vector2(115.0, 360.0)
 var red_keeper := Vector2(1165.0, 360.0)
 var match_message := "APITO INICIAL"
@@ -280,7 +283,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			match_message = "DISPUTA DE BOLA!"
 
 func _update_teammates(delta: float) -> void:
-	var bases: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
+	var bases: Array[Vector2] = MatchFormations.blue_outfield()
 	var blue_chaser := -1
 	var nearest := INF
 	if possession_side == -1 or possession_side == 2:
@@ -335,7 +338,7 @@ func _update_opponents(delta: float) -> void:
 	if possession_side == 2 and possession_index >= 0:
 		nearest_index = possession_index
 	for i in range(red_team.size()):
-		var red_bases: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
+		var red_bases: Array[Vector2] = MatchFormations.red_outfield()
 		var target: Vector2 = red_bases[i]
 		if possession_side == 2 and possession_index == i:
 			target = Vector2(field_rect.position.x + 90.0, clampf(red_team[i].y + (field_rect.get_center().y - red_team[i].y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
@@ -434,28 +437,14 @@ func _update_ball(delta: float) -> void:
 		ball_position = red_team[possession_index] + red_carrier_facing * 22.0
 		ball_velocity = Vector2.ZERO
 		return
-	ball_position += ball_velocity * delta
-	ball_velocity = ball_velocity.move_toward(Vector2.ZERO, BALL_FRICTION * delta)
-	if ball_height > 0.0 or ball_vertical_velocity > 0.0:
-		ball_height += ball_vertical_velocity * delta
-		ball_vertical_velocity -= 430.0 * delta
-		if ball_height <= 0.0:
-			ball_height = 0.0
-			ball_vertical_velocity = 0.0
-			ball_velocity *= 0.88
-	var top := field_rect.position.y + BALL_RADIUS
-	var bottom := field_rect.end.y - BALL_RADIUS
-	if ball_position.y < top or ball_position.y > bottom:
-		ball_velocity.y *= -0.72
-	ball_position.y = clampf(ball_position.y, top, bottom)
-	var left := field_rect.position.x + BALL_RADIUS
-	var right := field_rect.end.x - BALL_RADIUS
-	if ball_position.x < left and absf(ball_position.y - field_rect.get_center().y) > GOAL_HALF_WIDTH:
-		ball_velocity.x *= -0.72
-		ball_position.x = left
-	elif ball_position.x > right and absf(ball_position.y - field_rect.get_center().y) > GOAL_HALF_WIDTH:
-		ball_velocity.x *= -0.72
-		ball_position.x = right
+	var physics_state := BallPhysics.integrate(
+		ball_position, ball_velocity, ball_height, ball_vertical_velocity,
+		delta, field_rect, BALL_RADIUS, GOAL_HALF_WIDTH, BALL_FRICTION
+	)
+	ball_position = physics_state.position
+	ball_velocity = physics_state.velocity
+	ball_height = physics_state.height
+	ball_vertical_velocity = physics_state.vertical_velocity
 
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
@@ -496,10 +485,8 @@ func _reset_after_goal(message: String) -> void:
 	ball_velocity = Vector2.ZERO
 	player_position = Vector2(570.0, 360.0)
 	facing = Vector2.RIGHT
-	var blue_bases: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
-	var red_bases: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
-	blue_team = blue_bases.duplicate()
-	red_team = red_bases.duplicate()
+	blue_team = MatchFormations.blue_outfield()
+	red_team = MatchFormations.red_outfield()
 	blue_keeper = Vector2(115.0, 360.0)
 	red_keeper = Vector2(1165.0, 360.0)
 
