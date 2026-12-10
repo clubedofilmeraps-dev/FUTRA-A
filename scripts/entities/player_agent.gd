@@ -206,6 +206,13 @@ func _apply_individual_variation() -> void:
 	jumping = clampf(jumping + physical_delta * 0.8, 1.0, 99.0)
 	strength = clampf(strength + physical_delta * 0.8, 1.0, 99.0)
 	aggression = clampf(aggression + physical_delta * 0.7, 1.0, 99.0)
+	if role == "goalkeeper":
+		gk_diving = clampf(gk_diving + physical_delta * 0.7, 1.0, 99.0)
+		gk_handling = clampf(gk_handling + technical_delta * 0.7, 1.0, 99.0)
+		gk_kicking = clampf(gk_kicking + technical_delta * 0.6, 1.0, 99.0)
+		gk_positioning = clampf(gk_positioning + technical_delta * 0.8, 1.0, 99.0)
+		gk_reflexes = clampf(gk_reflexes + technical_delta * 0.9, 1.0, 99.0)
+		gk_penalty_saving = clampf(gk_penalty_saving + technical_delta * 0.8, 1.0, 99.0)
 	agility = clampf(agility + technical_delta * 0.7, 1.0, 99.0)
 	sprint_speed = clampf(sprint_speed + physical_delta, 1.0, 99.0)
 	short_passing = clampf(short_passing + technical_delta, 1.0, 99.0)
