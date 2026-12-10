@@ -26,12 +26,8 @@ var blue_score := 0
 var red_score := 0
 var match_time := 0.0
 var match_finished := false
-var blue_team: Array[Vector2] = [
-	Vector2(390, 220), Vector2(390, 500), Vector2(500, 170), Vector2(500, 550)
-]
-var red_team: Array[Vector2] = [
-	Vector2(820, 220), Vector2(820, 500), Vector2(720, 170), Vector2(720, 550)
-]
+var blue_team: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
+var red_team: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
 var blue_keeper := Vector2(115.0, 360.0)
 var red_keeper := Vector2(1165.0, 360.0)
 var match_message := "APITO INICIAL"
@@ -98,7 +94,7 @@ func _try_tackle() -> void:
 			return
 
 func _update_teammates(delta: float) -> void:
-	var bases: Array[Vector2] = [Vector2(390, 220), Vector2(390, 500), Vector2(500, 170), Vector2(500, 550)]
+	var bases: Array[Vector2] = [Vector2(300,360),Vector2(390,170),Vector2(390,285),Vector2(390,435),Vector2(390,550),Vector2(535,190),Vector2(535,360),Vector2(535,530),Vector2(465,360)]
 	for i in range(blue_team.size()):
 		var target: Vector2 = bases[i]
 		if ball_position.x > 430.0:
@@ -118,7 +114,8 @@ func _update_opponents(delta: float) -> void:
 			nearest_distance = distance
 			nearest_index = i
 	for i in range(red_team.size()):
-		var target: Vector2 = ball_position if i == nearest_index else Vector2(850.0, 190.0 + float(i) * 115.0)
+		var red_bases: Array[Vector2] = [Vector2(880,360),Vector2(790,170),Vector2(790,285),Vector2(790,435),Vector2(790,550),Vector2(645,190),Vector2(645,360),Vector2(645,530),Vector2(715,285),Vector2(715,435)]
+		var target: Vector2 = ball_position if i == nearest_index else red_bases[i]
 		if i != nearest_index and ball_position.x > 760.0:
 			target.x -= 70.0
 		red_team[i] = _clamp_player(red_team[i].move_toward(target, (AI_SPEED if i == nearest_index else AI_SPEED * 0.55) * delta))
