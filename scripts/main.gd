@@ -100,10 +100,12 @@ func _update_user_player(delta: float) -> void:
 	var b_pressed := (controller and _pad_button(pad, JOY_BUTTON_B)) or _key_down(KEY_I)
 	var x_pressed := (controller and _pad_button(pad, JOY_BUTTON_X)) or _key_down(KEY_K)
 	var y_pressed := (controller and _pad_button(pad, JOY_BUTTON_Y)) or _key_down(KEY_L)
-	var switch_pressed := Input.is_key_pressed(KEY_TAB) or (controller and Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
-	if switch_pressed and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.35:
-		if possession_side != 0:
-			_switch_controlled_player()
+	var a_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_A)) or Input.is_key_just_pressed(KEY_J)
+	var b_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_B)) or Input.is_key_just_pressed(KEY_I)
+	var x_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_X)) or Input.is_key_just_pressed(KEY_K)
+	var switch_just_pressed := Input.is_key_just_pressed(KEY_TAB) or (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
+	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
+		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
 	if possession_side == -1 and player_position.distance_to(ball_position) < 29.0 and ball_velocity.length() < 125.0:
@@ -152,10 +154,10 @@ func _update_user_player(delta: float) -> void:
 			match_message = "PRESSÃO DO SEGUNDO DEFENSOR"
 		elif a_pressed:
 			match_message = "CONTENÇÃO"
-		if x_pressed and tackle_cooldown <= 0.0:
-			_try_tackle(true)
-		elif b_pressed and tackle_cooldown <= 0.0:
-			_try_tackle(false)
+		if x_just_pressed and tackle_cooldown <= 0.0:
+			_try_tackle(true, rb)
+		elif b_just_pressed and tackle_cooldown <= 0.0:
+			_try_tackle(false, rb)
 		if y_pressed and ball_position.x < field_rect.position.x + 150.0:
 			match_message = "GOLEIRO: SAÍDA"
 
@@ -210,19 +212,19 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	_release_ball(direction.normalized() * speed)
 	match_message = last_pass_style + "!"
 
-func _try_tackle(is_slide: bool = false) -> void:
-	tackle_cooldown = 0.72 if is_slide else 0.42
+func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
+	tackle_cooldown = 0.92 if is_slide and hard else (0.72 if is_slide else (0.62 if hard else 0.42))
 	if is_slide:
-		slide_timer = 0.32
-		match_message = "CARRINHO!"
+		slide_timer = 0.42 if hard else 0.32
+		match_message = "CARRINHO FORTE!" if hard else "CARRINHO!"
 	else:
-		match_message = "DESARME!"
-	var reach := 60.0 if is_slide else 43.0
+		match_message = "DESARME FORTE!" if hard else "DESARME!"
+	var reach := (72.0 if hard else 60.0) if is_slide else (52.0 if hard else 43.0)
 	for i in range(red_team.size()):
 		var distance := player_position.distance_to(red_team[i])
 		if distance < reach:
 			var direction := (player_position - red_team[i]).normalized()
-			var ball_is_playable := red_team[i].distance_to(ball_position) < (43.0 if is_slide else 30.0)
+			var ball_is_playable := red_team[i].distance_to(ball_position) < ((52.0 if hard else 43.0) if is_slide else (38.0 if hard else 30.0))
 			if possession_side == 2 or ball_is_playable:
 				_set_possession(0, -1)
 				ball_position = player_position + direction * 22.0
@@ -445,7 +447,7 @@ func _draw() -> void:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "CONTROLE: LS/WASD | RT/SHIFT correr | A/J passe | X/K alto | Y/L enfiada | B/I chute | RB+ B chapa | LB+B cavadinha | LT+B trivela | B+LB+RB potente | Defesa: A conter, B desarmar, X carrinho | LB/TAB trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "LS/WASD mover | RT/SHIFT correr | A/J passe | X/K alto | Y/L enfiada | B/I chute | RB+B chapa | LB+B cavadinha | LT+B trivela | LB+RB+B potente | Defesa: A conter, B desarme, RB+B forte, X carrinho, RB+X forte | LB/TAB trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LINE)
 		draw_string(font, Vector2(900.0, 35.0), match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
