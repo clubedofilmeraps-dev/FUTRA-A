@@ -4,6 +4,7 @@ const BallPhysics = preload("res://scripts/systems/ball_physics.gd")
 const MatchFormations = preload("res://scripts/data/match_formations.gd")
 const TeamMovement = preload("res://scripts/systems/team_movement.gd")
 const PlayerRoles = preload("res://scripts/data/player_roles.gd")
+const PlayerAgent = preload("res://scripts/entities/player_agent.gd")
 
 const BACKGROUND := Color("#101b16")
 const FIELD := Color("#246b43")
@@ -25,7 +26,7 @@ const GOAL_HALF_WIDTH := 48.0
 const MATCH_LENGTH := 180.0
 
 var field_rect := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
-var player_position := Vector2(570.0, 360.0)
+var user_player = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
 var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
 var ball_height := 0.0
@@ -114,15 +115,15 @@ func _update_user_player(delta: float) -> void:
 			speed *= 0.62
 		elif is_containing:
 			speed *= 0.78
-		player_position += movement * speed * delta
+		user_player.position += movement * speed * delta
 	if is_jockeying or is_containing:
 		var defensive_target := ball_position
 		if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
 			defensive_target = red_team[possession_index]
-		var toward_target := defensive_target - player_position
+		var toward_target := defensive_target - user_player.position
 		if toward_target.length_squared() > 1.0:
 			facing = toward_target.normalized()
-	player_position = _clamp_player(player_position)
+	user_player.position = _clamp_player(user_player.position)
 
 	# Layout classico inspirado no EA SPORTS FC: os botões mudam conforme a posse.
 	var a_pressed := (controller and _pad_button(pad, JOY_BUTTON_A)) or _key_down(KEY_J)
@@ -141,10 +142,10 @@ func _update_user_player(delta: float) -> void:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
-	if possession_side == -1 and player_position.distance_to(ball_position) < 29.0 and ball_velocity.length() < 125.0:
+	if possession_side == -1 and user_player.position.distance_to(ball_position) < 29.0 and ball_velocity.length() < 125.0:
 		_set_possession(0, -1)
 	if possession_side == 0:
-		ball_position = player_position + facing * 22.0
+		ball_position = user_player.position + facing * 22.0
 		ball_velocity = Vector2.ZERO
 		if a_just_pressed and not lb and not rb and not lt:
 			_pass_to_teammate(0)
@@ -175,7 +176,7 @@ func _update_user_player(delta: float) -> void:
 		elif b_just_pressed:
 			var close_to_opponent := false
 			for opponent in red_team:
-				if player_position.distance_to(opponent) < 38.0:
+				if user_player.position.distance_to(opponent) < 38.0:
 					close_to_opponent = true
 					break
 			_shoot_ball("BICO" if close_to_opponent else "PEITO DO PÉ", 1.0)
@@ -205,10 +206,10 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	match_message = style + "!"
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
-	var target := player_position + facing * 150.0
+	var target := user_player.position + facing * 150.0
 	var best_score := -INF
 	for teammate in blue_team:
-		var offset: Vector2 = teammate - player_position
+		var offset: Vector2 = teammate - user_player.position
 		var distance := offset.length()
 		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
 		var alignment := facing.dot(offset.normalized()) if distance > 0.001 else -1.0
@@ -256,7 +257,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	var best_index := -1
 	var best_distance := INF
 	for i in range(red_team.size()):
-		var distance := player_position.distance_to(red_team[i])
+		var distance := user_player.position.distance_to(red_team[i])
 		if distance < reach and distance < best_distance:
 			best_distance = distance
 			best_index = i
@@ -264,7 +265,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 		return
 	var carrier_is_target := possession_side == 2 and possession_index == best_index
 	var ball_is_playable := red_team[best_index].distance_to(ball_position) < (48.0 if is_slide else 34.0)
-	var toward_opponent := (red_team[best_index] - player_position).normalized()
+	var toward_opponent := (red_team[best_index] - user_player.position).normalized()
 	var timing_alignment := facing.dot(toward_opponent)
 	var success_chance := 0.22 + (0.34 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
 	if hard:
@@ -275,14 +276,14 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 		success_chance -= 0.12
 	if carrier_is_target or (ball_is_playable and success_chance >= 0.48):
 		_set_possession(0, -1)
-		ball_position = player_position + facing * 20.0
+		ball_position = user_player.position + facing * 20.0
 		match_message = "DESARME LIMPO!" if not is_slide else "CARRINHO: BOLA RECUPERADA!"
 		if is_slide:
-			player_position = _clamp_player(player_position + facing * 14.0)
+			user_player.position = _clamp_player(user_player.position + facing * 14.0)
 	else:
 		if best_distance < reach * 0.72:
 			_set_possession(-1, -1)
-			ball_position = (player_position + red_team[best_index]) * 0.5
+			ball_position = (user_player.position + red_team[best_index]) * 0.5
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
 			match_message = "DISPUTA DE BOLA!"
 
@@ -430,7 +431,7 @@ func _update_ball(delta: float) -> void:
 		ball_velocity = Vector2.ZERO
 		return
 	if possession_side == 0:
-		ball_position = player_position + facing * 22.0
+		ball_position = user_player.position + facing * 22.0
 		ball_velocity = Vector2.ZERO
 		return
 	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
@@ -453,15 +454,15 @@ func _update_ball(delta: float) -> void:
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
 		for i in range(red_team.size()):
-			if red_team[i].distance_to(player_position) < 22.0:
+			if red_team[i].distance_to(user_player.position) < 22.0:
 				_set_possession(-1, -1)
-				ball_position = (player_position + red_team[i]) * 0.5
-				ball_velocity = (red_team[i] - player_position).normalized() * 105.0
+				ball_position = (user_player.position + red_team[i]) * 0.5
+				ball_velocity = (red_team[i] - user_player.position).normalized() * 105.0
 				match_message = "DISPUTA FÍSICA!"
 				return
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		if player_position.distance_to(red_team[possession_index]) < 22.0 and tackle_cooldown <= 0.0:
-			var pressure := (player_position - red_team[possession_index]).normalized()
+		if user_player.position.distance_to(red_team[possession_index]) < 22.0 and tackle_cooldown <= 0.0:
+			var pressure := (user_player.position - red_team[possession_index]).normalized()
 			if pressure.dot(facing) > 0.55 and is_containing:
 				_set_possession(-1, -1)
 				ball_position = red_team[possession_index]
@@ -487,7 +488,7 @@ func _reset_after_goal(message: String) -> void:
 	opponent_decision_timer = 0.0
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
-	player_position = Vector2(570.0, 360.0)
+	user_player.position = Vector2(570.0, 360.0)
 	facing = Vector2.RIGHT
 	blue_team = MatchFormations.blue_outfield()
 	red_team = MatchFormations.red_outfield()
@@ -528,14 +529,14 @@ func _switch_controlled_player() -> void:
 		return
 	selected_blue_index = best_index
 	# As posições visuais não mudam: apenas a identidade controlada passa ao atleta escolhido.
-	var previous_position := player_position
-	player_position = blue_team[best_index]
+	var previous_position := user_player.position
+	user_player.position = blue_team[best_index]
 	blue_team[best_index] = previous_position
 	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
 
 func _resolve_player_spacing(delta: float) -> void:
 	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
-	var all_positions: Array[Vector2] = [player_position, blue_keeper, red_keeper]
+	var all_positions: Array[Vector2] = [user_player.position, blue_keeper, red_keeper]
 	all_positions.append_array(blue_team)
 	all_positions.append_array(red_team)
 	for i in range(all_positions.size()):
@@ -546,7 +547,7 @@ func _resolve_player_spacing(delta: float) -> void:
 				var push := offset.normalized() * ((PLAYER_RADIUS * 1.55 - distance) * 0.5)
 				all_positions[i] -= push
 				all_positions[j] += push
-	player_position = _clamp_player(all_positions[0])
+	user_player.position = _clamp_player(all_positions[0])
 	blue_keeper = _clamp_player(all_positions[1])
 	red_keeper = _clamp_player(all_positions[2])
 	for i in range(blue_team.size()):
@@ -578,7 +579,7 @@ func _draw() -> void:
 		_draw_player(opponent, RED)
 	_draw_player(blue_keeper, Color("#7bdff2"))
 	_draw_player(red_keeper, Color("#ffd166"))
-	_draw_player(player_position, BLUE, true)
+	_draw_player(user_player.position, BLUE, true)
 	draw_circle(ball_position + Vector2(0.0, 3.0), BALL_RADIUS + 2.0 + ball_height * 0.025, Color(0.04, 0.07, 0.05, 0.34))
 	draw_circle(ball_position - Vector2(0.0, ball_height), BALL_RADIUS + ball_height * 0.018, BALL_COLOR)
 	var font := ThemeDB.fallback_font
