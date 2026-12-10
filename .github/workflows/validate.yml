@@ -1,0 +1,27 @@
+name: FutRaca - Validacao
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validar projeto Godot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.5.1
+          use-dotnet: false
+
+      - name: Verificar projeto e scripts
+        run: godot --headless --editor --path . --quit
+
+      - name: Testar carregamento da cena principal
+        run: godot --headless --path . --quit-after 2
