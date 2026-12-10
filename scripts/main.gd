@@ -48,6 +48,7 @@ var selected_blue_index := -1
 var possession_side := -1 # -1 solta, 0 controlado, 1 companheiro, 2 adversario
 var possession_index := -1
 var opponent_decision_timer := 0.0
+var teammate_decision_timer := 0.0
 var blue_carrier_facing := Vector2.RIGHT
 var red_carrier_facing := Vector2.LEFT
 var last_pass_style := "PASSE"
@@ -383,6 +384,10 @@ func _update_teammates(delta: float) -> void:
 		blue_team[i].stamina = minf(blue_team[i].max_stamina, blue_team[i].stamina + 8.0 * delta)
 		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
 			_set_possession(1, i)
+		if possession_side == 1 and possession_index == i:
+			teammate_decision_timer += delta
+			if teammate_decision_timer >= 1.15:
+				_teammate_make_decision(i)
 
 func _update_opponents(delta: float) -> void:
 	var nearest_index := 0
@@ -418,14 +423,89 @@ func _update_opponents(delta: float) -> void:
 		if i == nearest_index and possession_side != 2 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
-			ball_position = red_team[i].position + Vector2.LEFT * 21.0
+			ball_position = red_team[i].position + red_carrier_facing * 21.0
 			opponent_decision_timer += delta
-			if opponent_decision_timer > 1.35:
-				var goal_target := Vector2(field_rect.position.x - 20.0, field_rect.get_center().y)
-				var shot_direction := (goal_target - ball_position).normalized()
-				_release_ball(shot_direction * KICK_SPEED * 0.82)
-				match_message = "ADVERSARIO FINALIZA"
+			if opponent_decision_timer > 1.30:
+				_opponent_make_decision(i)
 
+func _teammate_make_decision(index: int) -> void:
+	if index < 0 or index >= blue_team.size() or possession_side != 1:
+		return
+	var carrier = blue_team[index]
+	var goal := Vector2(field_rect.end.x + 18.0, field_rect.get_center().y)
+	var distance_to_goal: float = carrier.position.distance_to(goal)
+	var pressure := _nearest_opponent_distance(carrier.position)
+	if distance_to_goal < 340.0 and pressure > 42.0:
+		var shot_direction := (goal - carrier.position).normalized()
+		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
+		var shot_error: float = (1.0 - carrier.technical_factor(shot_skill)) * 0.19
+		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
+		_release_ball(shot_direction * KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.84)
+		match_message = "COMPANHEIRO FINALIZA"
+		return
+	var target_index := -1
+	var best_score := -INF
+	for j in range(blue_team.size()):
+		if j == index:
+			continue
+		var receiver = blue_team[j]
+		var offset: Vector2 = receiver.position - carrier.position
+		var score: float = offset.x * 0.55 - absf(offset.y) * 0.24 - absf(offset.length() - 190.0) * 0.20
+		if score > best_score:
+			best_score = score
+			target_index = j
+	if target_index >= 0:
+		var target_position: Vector2 = blue_team[target_index].position
+		var pass_direction := (target_position - carrier.position).normalized()
+		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
+		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
+		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
+		var pass_speed: float = PASS_SPEED * carrier.technical_factor(pass_skill)
+		_release_ball(pass_direction * pass_speed, 0.0)
+		match_message = "COMPANHEIRO TOCA A BOLA"
+	teammate_decision_timer = 0.0
+
+func _opponent_make_decision(index: int) -> void:
+	if index < 0 or index >= red_team.size() or possession_side != 2:
+		return
+	var carrier = red_team[index]
+	var goal := Vector2(field_rect.position.x - 18.0, field_rect.get_center().y)
+	var distance_to_goal: float = carrier.position.distance_to(goal)
+	var pressure := user_player.position.distance_to(carrier.position)
+	if distance_to_goal < 410.0 or pressure < 58.0:
+		var shot_direction := (goal - carrier.position).normalized()
+		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
+		var shot_error: float = (1.0 - carrier.technical_factor(shot_skill)) * 0.22
+		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
+		var shot_speed: float = KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.80
+		_release_ball(shot_direction * shot_speed)
+		match_message = "ADVERSARIO FINALIZA"
+		return
+	var target_index := -1
+	var best_score := -INF
+	for j in range(red_team.size()):
+		if j == index:
+			continue
+		var receiver = red_team[j]
+		var offset: Vector2 = receiver.position - carrier.position
+		var score: float = -offset.x * 0.55 - absf(offset.y) * 0.24 - absf(offset.length() - 190.0) * 0.20
+		if score > best_score:
+			best_score = score
+			target_index = j
+	if target_index >= 0:
+		var target_position: Vector2 = red_team[target_index].position
+		var pass_direction := (target_position - carrier.position).normalized()
+		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
+		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
+		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
+		_release_ball(pass_direction * PASS_SPEED * carrier.technical_factor(pass_skill))
+		match_message = "ADVERSARIO TROCA PASSES"
+
+func _nearest_opponent_distance(position: Vector2) -> float:
+	var nearest := INF
+	for opponent in red_team:
+		nearest = minf(nearest, position.distance_to(opponent.position))
+	return nearest
 func _update_goalkeepers(delta: float) -> void:
 	if blue_keeper_has_ball or red_keeper_has_ball:
 		keeper_hold_timer += delta
@@ -559,6 +639,7 @@ func _reset_after_goal(message: String) -> void:
 	red_keeper_has_ball = false
 	keeper_hold_timer = 0.0
 	opponent_decision_timer = 0.0
+	teammate_decision_timer = 0.0
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
 	user_player.position = Vector2(570.0, 360.0)
@@ -576,6 +657,7 @@ func _set_possession(side: int, index: int) -> void:
 	ball_height = 0.0
 	ball_vertical_velocity = 0.0
 	opponent_decision_timer = 0.0
+	teammate_decision_timer = 0.0
 
 func _release_ball(velocity: Vector2, lift: float = 0.0) -> void:
 	possession_side = -1
@@ -602,12 +684,16 @@ func _switch_controlled_player() -> void:
 	if best_index < 0:
 		return
 	selected_blue_index = best_index
-	# Troca a entidade controlada inteira: posição, função, camisa, fôlego e estado acompanham o atleta.
+	# Se o atleta escolhido já conduz a bola, a posse acompanha a entidade para o controle do usuário.
 	var previous_player = user_player
-	user_player = blue_team[best_index]
+	var selected_player = blue_team[best_index]
+	user_player = selected_player
 	blue_team[best_index] = previous_player
 	user_player.is_controlled = true
 	blue_team[best_index].is_controlled = false
+	if possession_side == 1 and possession_index == best_index:
+		possession_side = 0
+		possession_index = -1
 	if user_player.velocity.length_squared() > 1.0:
 		facing = user_player.velocity.normalized()
 	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
