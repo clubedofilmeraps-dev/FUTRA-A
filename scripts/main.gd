@@ -45,6 +45,10 @@ var red_carrier_facing := Vector2.LEFT
 var last_pass_style := "PASSE"
 var tackle_cooldown := 0.0
 var slide_timer := 0.0
+var is_containing := false
+var is_jockeying := false
+var second_defender_press := false
+var keeper_rushing := false
 
 func _ready() -> void:
 	queue_redraw()
@@ -86,6 +90,7 @@ func _update_user_player(delta: float) -> void:
 	var rb := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
 	var lt := _key_down(KEY_CTRL) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.35)
 	var rt := _key_down(KEY_SHIFT) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.35)
+	is_jockeying = lt and possession_side != 0
 
 	if movement.length_squared() > 0.001:
 		facing = movement.normalized()
@@ -94,7 +99,18 @@ func _update_user_player(delta: float) -> void:
 			speed *= 1.42
 		elif rb:
 			speed *= 1.12
+		if is_jockeying:
+			speed *= 0.62
+		elif is_containing:
+			speed *= 0.78
 		player_position += movement * speed * delta
+	if is_jockeying or is_containing:
+		var defensive_target := ball_position
+		if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+			defensive_target = red_team[possession_index]
+		var toward_target := defensive_target - player_position
+		if toward_target.length_squared() > 1.0:
+			facing = toward_target.normalized()
 	player_position = _clamp_player(player_position)
 
 	# Layout classico inspirado no EA SPORTS FC: os botões mudam conforme a posse.
@@ -106,6 +122,9 @@ func _update_user_player(delta: float) -> void:
 	var b_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_B)) or Input.is_key_just_pressed(KEY_I)
 	var x_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_X)) or Input.is_key_just_pressed(KEY_K)
 	var y_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_Y)) or Input.is_key_just_pressed(KEY_L)
+	is_containing = a_pressed and possession_side != 0
+	second_defender_press = rb and a_pressed and possession_side != 0
+	keeper_rushing = y_pressed and possession_side != 0 and ball_position.x < field_rect.position.x + 150.0
 	var switch_just_pressed := Input.is_key_just_pressed(KEY_TAB) or (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
@@ -245,6 +264,16 @@ func _update_teammates(delta: float) -> void:
 			if d < nearest:
 				nearest = d
 				blue_chaser = i
+	var press_target := ball_position
+	if second_defender_press and possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+		press_target = red_team[possession_index]
+		blue_chaser = -1
+		nearest = INF
+		for i in range(blue_team.size()):
+			var press_distance := blue_team[i].distance_to(press_target)
+			if press_distance < nearest:
+				nearest = press_distance
+				blue_chaser = i
 	for i in range(blue_team.size()):
 		var target: Vector2 = bases[i]
 		if possession_side == 1 and possession_index == i:
@@ -253,7 +282,7 @@ func _update_teammates(delta: float) -> void:
 			if carrier_direction.length_squared() > 0.001:
 				blue_carrier_facing = carrier_direction
 		elif i == blue_chaser:
-			target = ball_position
+			target = press_target if second_defender_press and possession_side == 2 else ball_position
 		elif ball_position.x > 430.0:
 			target.x += 55.0
 		if i != blue_chaser:
@@ -263,7 +292,7 @@ func _update_teammates(delta: float) -> void:
 				target.y -= 25.0
 		var move_speed := AI_SPEED * 0.72
 		if i == blue_chaser:
-			move_speed = AI_SPEED
+			move_speed = AI_SPEED * (1.18 if second_defender_press else 1.0)
 		if possession_side == 1 and possession_index == i:
 			move_speed = AI_SPEED * 0.82
 		blue_team[i] = _clamp_player(blue_team[i].move_toward(target, move_speed * delta))
@@ -314,6 +343,9 @@ func _update_goalkeepers(delta: float) -> void:
 	var blue_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	blue_keeper.y = move_toward(blue_keeper.y, blue_target_y, KEEPER_SPEED * delta)
+	if keeper_rushing:
+		var rush_target := ball_position + Vector2(24.0, 0.0)
+		blue_keeper = blue_keeper.move_toward(_clamp_player(rush_target), KEEPER_SPEED * 1.65 * delta)
 	red_keeper.y = move_toward(red_keeper.y, red_target_y, KEEPER_SPEED * delta)
 	if ball_height < 24.0 and blue_keeper.distance_to(ball_position) < 25.0 and ball_velocity.x < 0.0:
 		_release_ball(Vector2.RIGHT * KICK_SPEED * 0.65)
@@ -387,6 +419,8 @@ func _set_possession(side: int, index: int) -> void:
 	possession_side = side
 	possession_index = index
 	ball_velocity = Vector2.ZERO
+	ball_height = 0.0
+	ball_vertical_velocity = 0.0
 	opponent_decision_timer = 0.0
 
 func _release_ball(velocity: Vector2, lift: float = 0.0) -> void:
