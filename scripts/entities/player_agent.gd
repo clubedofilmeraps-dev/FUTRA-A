@@ -48,6 +48,7 @@ var gk_handling: float = 50.0
 var gk_kicking: float = 50.0
 var gk_positioning: float = 50.0
 var gk_reflexes: float = 50.0
+var gk_penalty_saving: float = 50.0 # Capacidade específica de defender cobranças de pênalti.
 var is_controlled: bool = false
 var has_ball: bool = false
 
@@ -65,6 +66,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			gk_kicking = 70.0
 			gk_positioning = 76.0
 			gk_reflexes = 78.0
+			gk_penalty_saving = 74.0
 			penalties = 55.0
 			acceleration = 58.0
 			passing = 58.0
