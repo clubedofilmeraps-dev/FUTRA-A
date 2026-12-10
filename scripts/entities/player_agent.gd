@@ -111,8 +111,40 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			shooting = 84.0
 			passing = 68.0
 			tackling = 48.0
-	max_speed = 175.0 + pace * 1.05
+	max_speed = 175.0 + sprint_speed * 1.05
+	_apply_individual_variation()
 
+func _apply_individual_variation() -> void:
+	# Variações determinísticas por camisa/equipe: cada atleta deixa de ser uma cópia.
+	# Mantém diferenças moderadas até existir banco de dados de jogadores reais.
+	var seed_value: int = abs((shirt_number * 37 + team_id * 19 + role.length() * 11) % 13) - 6
+	var technical_delta := float(seed_value)
+	var physical_delta := float((seed_value * 2 + 3) % 9) - 4.0
+	acceleration = clampf(acceleration + physical_delta, 1.0, 99.0)
+	agility = clampf(agility + technical_delta * 0.7, 1.0, 99.0)
+	sprint_speed = clampf(sprint_speed + physical_delta, 1.0, 99.0)
+	short_passing = clampf(short_passing + technical_delta, 1.0, 99.0)
+	long_passing = clampf(long_passing + technical_delta * 0.8, 1.0, 99.0)
+	vision = clampf(vision + technical_delta * 0.9, 1.0, 99.0)
+	ball_control = clampf(ball_control + technical_delta, 1.0, 99.0)
+	dribbling = clampf(dribbling + technical_delta, 1.0, 99.0)
+	finishing = clampf(finishing + technical_delta, 1.0, 99.0)
+	shot_power = clampf(shot_power + physical_delta, 1.0, 99.0)
+	defensive_awareness = clampf(defensive_awareness + technical_delta * 0.7, 1.0, 99.0)
+	standing_tackle = clampf(standing_tackle + technical_delta, 1.0, 99.0)
+	sliding_tackle = clampf(sliding_tackle + technical_delta, 1.0, 99.0)
+	stamina_rating = clampf(stamina_rating + physical_delta, 1.0, 99.0)
+
+func attribute_overall(group: String) -> float:
+	match group:
+		"pace": return (acceleration + sprint_speed) / 2.0
+		"shooting": return (attacking_positioning + finishing + shot_power + long_shots + volleys + penalties) / 6.0
+		"passing": return (vision + crossing + free_kick_accuracy + short_passing + long_passing + curve) / 6.0
+		"dribbling": return (agility + balance + reactions + ball_control + dribbling + composure) / 6.0
+		"defending": return (interceptions + heading_accuracy + defensive_awareness + standing_tackle + sliding_tackle) / 5.0
+		"physical": return (jumping + stamina_rating + strength + aggression) / 4.0
+		"goalkeeping": return (gk_diving + gk_handling + gk_kicking + gk_positioning + gk_reflexes) / 5.0
+	return 0.0
 func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinting: bool = false) -> void:
 	var normalized_direction := direction.normalized() if direction.length_squared() > 0.001 else Vector2.ZERO
 	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
