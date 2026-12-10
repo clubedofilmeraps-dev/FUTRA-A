@@ -40,8 +40,8 @@ var blue_team: Array = []
 var red_team: Array = []
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
-var blue_keeper := Vector2(115.0, 360.0)
-var red_keeper := Vector2(1165.0, 360.0)
+var blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+var red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 var match_message := "APITO INICIAL"
 var last_switch_time := 0.0
 var selected_blue_index := -1
@@ -228,7 +228,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			score += forward_gain * 0.8 - absf(distance - 280.0) * 0.15
 		if distance > 42.0 and score > best_score:
 			best_score = score
-			target = teammate
+			target = teammate.position
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
@@ -391,9 +391,9 @@ func _update_goalkeepers(delta: float) -> void:
 	if blue_keeper_has_ball or red_keeper_has_ball:
 		keeper_hold_timer += delta
 		if blue_keeper_has_ball:
-			ball_position = blue_keeper + Vector2(18.0, 0.0)
+			ball_position = blue_keeper.position + Vector2(18.0, 0.0)
 		else:
-			ball_position = red_keeper + Vector2(-18.0, 0.0)
+			ball_position = red_keeper.position + Vector2(-18.0, 0.0)
 		ball_velocity = Vector2.ZERO
 		if keeper_hold_timer >= 1.0:
 			var outlet := Vector2(1.0, -0.18) if blue_keeper_has_ball else Vector2(-1.0, 0.18)
@@ -417,33 +417,33 @@ func _update_goalkeepers(delta: float) -> void:
 	var center_y := field_rect.get_center().y
 	var blue_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
-	blue_keeper.y = move_toward(blue_keeper.y, blue_target_y, KEEPER_SPEED * delta)
+	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, KEEPER_SPEED * delta)
 	if keeper_rushing:
 		var rush_target := ball_position + Vector2(24.0, 0.0)
-		blue_keeper = blue_keeper.move_toward(_clamp_player(rush_target), KEEPER_SPEED * 1.65 * delta)
-	red_keeper.y = move_toward(red_keeper.y, red_target_y, KEEPER_SPEED * delta)
-	if possession_side == -1 and ball_height < 34.0 and blue_keeper.distance_to(ball_position) < 29.0 and ball_velocity.x < 0.0:
+		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), KEEPER_SPEED * 1.65 * delta)
+	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, KEEPER_SPEED * delta)
+	if possession_side == -1 and ball_height < 34.0 and blue_keeper.position.distance_to(ball_position) < 29.0 and ball_velocity.x < 0.0:
 		blue_keeper_has_ball = true
 		red_keeper_has_ball = false
 		keeper_hold_timer = 0.0
 		ball_velocity = Vector2.ZERO
-		ball_position = blue_keeper + Vector2(18.0, 0.0)
+		ball_position = blue_keeper.position + Vector2(18.0, 0.0)
 		match_message = "GOLEIRO AGARRA!"
-	elif possession_side == -1 and ball_height < 34.0 and red_keeper.distance_to(ball_position) < 29.0 and ball_velocity.x > 0.0:
+	elif possession_side == -1 and ball_height < 34.0 and red_keeper.position.distance_to(ball_position) < 29.0 and ball_velocity.x > 0.0:
 		red_keeper_has_ball = true
 		blue_keeper_has_ball = false
 		keeper_hold_timer = 0.0
 		ball_velocity = Vector2.ZERO
-		ball_position = red_keeper + Vector2(-18.0, 0.0)
+		ball_position = red_keeper.position + Vector2(-18.0, 0.0)
 		match_message = "GOLEIRO ADVERSARIO AGARRA!"
 
 func _update_ball(delta: float) -> void:
 	if blue_keeper_has_ball:
-		ball_position = blue_keeper + Vector2(18.0, 0.0)
+		ball_position = blue_keeper.position + Vector2(18.0, 0.0)
 		ball_velocity = Vector2.ZERO
 		return
 	if red_keeper_has_ball:
-		ball_position = red_keeper + Vector2(-18.0, 0.0)
+		ball_position = red_keeper.position + Vector2(-18.0, 0.0)
 		ball_velocity = Vector2.ZERO
 		return
 	if possession_side == 0:
@@ -509,8 +509,8 @@ func _reset_after_goal(message: String) -> void:
 	facing = Vector2.RIGHT
 	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
 	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
-	blue_keeper = Vector2(115.0, 360.0)
-	red_keeper = Vector2(1165.0, 360.0)
+	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 
 func _set_possession(side: int, index: int) -> void:
 	possession_side = side
@@ -557,7 +557,7 @@ func _switch_controlled_player() -> void:
 
 func _resolve_player_spacing(delta: float) -> void:
 	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
-	var all_positions: Array[Vector2] = [user_player.position, blue_keeper, red_keeper]
+	var all_positions: Array[Vector2] = [user_player.position, blue_keeper.position, red_keeper.position]
 	for athlete in blue_team:
 		all_positions.append(athlete.position)
 	for athlete in red_team:
@@ -571,8 +571,8 @@ func _resolve_player_spacing(delta: float) -> void:
 				all_positions[i] -= push
 				all_positions[j] += push
 	user_player.position = _clamp_player(all_positions[0])
-	blue_keeper = _clamp_player(all_positions[1])
-	red_keeper = _clamp_player(all_positions[2])
+	blue_keeper.position = _clamp_player(all_positions[1])
+	red_keeper.position = _clamp_player(all_positions[2])
 	for i in range(blue_team.size()):
 		blue_team[i].position = _clamp_player(all_positions[i + 3])
 	for i in range(red_team.size()):
@@ -600,8 +600,8 @@ func _draw() -> void:
 		_draw_player(teammate.position, BLUE)
 	for opponent in red_team:
 		_draw_player(opponent.position, RED)
-	_draw_player(blue_keeper, Color("#7bdff2"))
-	_draw_player(red_keeper, Color("#ffd166"))
+	_draw_player(blue_keeper.position, Color("#7bdff2"))
+	_draw_player(red_keeper.position, Color("#ffd166"))
 	_draw_player(user_player.position, BLUE, true)
 	draw_circle(ball_position + Vector2(0.0, 3.0), BALL_RADIUS + 2.0 + ball_height * 0.025, Color(0.04, 0.07, 0.05, 0.34))
 	draw_circle(ball_position - Vector2(0.0, ball_height), BALL_RADIUS + ball_height * 0.018, BALL_COLOR)
