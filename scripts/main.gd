@@ -123,6 +123,9 @@ func _update_user_player(delta: float) -> void:
 			speed *= 0.62
 		elif is_containing:
 			speed *= 0.78
+		if possession_side == 0:
+			var ball_carry_quality: float = (user_player.ball_control + user_player.dribbling + user_player.agility) / 3.0
+			speed *= 0.82 + user_player.technical_factor(ball_carry_quality) * 0.15
 		user_player.apply_movement(movement, speed, delta, rt)
 	else:
 		user_player.stop()
