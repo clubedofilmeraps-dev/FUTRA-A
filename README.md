@@ -2,6 +2,12 @@
 
 Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 11 contra 11 e compatibilidade com PCs modestos.
 
+## Estado atual
+
+O executável agora abre em uma tela inicial própria, com acesso à partida, consulta de comandos e saída do jogo. Ao pausar ou concluir a partida, `Esc` permite voltar ao menu; `R` reinicia a partida. A partida continua acessível como cena independente em `scenes/main.tscn`, o que permite validar o motor sem passar pela interface.
+
+A lógica de seleção de passes também foi refinada para avaliar o corredor entre quem passa e quem recebe, dando preferência a companheiros com linha de passe desobstruída. Essa abordagem foi inspirada em padrões de avaliação de corredores de passe usados em simuladores 2D abertos, sem incorporar o projeto externo como dependência.
+
 ## Estado do protótipo
 
 O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, disputas físicas com atributos, faltas, tiros livres e pênaltis (incluindo defesa do goleiro), goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes, faltas e defesas). A bola agora gera laterais, escanteios e tiros de meta quando cruza as linhas, respeitando a equipe que tocou por último; tiros de meta são cobrados pelo goleiro, evitando reposições com um atacante teleportado à frente da baliza adversária. O impedimento é verificado no instante do passe para os dois sentidos de ataque, com tiro livre indireto para o adversário. A partida de protótipo dura 3 minutos reais, com relógio de futebol acelerado até 90:00. O cronômetro fica parado antes da saída, durante gols e nas reposições, e volta a correr quando a bola é colocada em jogo. Aos 45:00, as equipes trocam de lado e o segundo tempo começa com a saída da equipe que não iniciou. Após gols, a equipe que sofreu reinicia no centro; os atletas mantêm atributos e fôlego. O campo foi ampliado e a velocidade de atletas e bola foi elevada para dar mais ritmo à partida. O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
