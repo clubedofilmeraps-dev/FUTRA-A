@@ -48,6 +48,7 @@ var throw_ins := 0
 var corners := 0
 var goal_kicks := 0
 var offsides := 0
+var offside_exempt_team := -1
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
 var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
@@ -155,6 +156,7 @@ func _restart_match() -> void:
 	corners = 0
 	goal_kicks = 0
 	offsides = 0
+	offside_exempt_team = -1
 	blue_score = 0
 	red_score = 0
 	match_time = 0.0
@@ -376,9 +378,10 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			target = teammate.position
 	if target_index >= 0:
 		var receiver_position: Vector2 = blue_team[target_index].position
-		if _is_offside(receiver_position, ball_position, true):
+		if offside_exempt_team != 0 and _is_offside(receiver_position, ball_position, true):
 			_award_offside(true, receiver_position)
 			return
+		offside_exempt_team = -1
 		if pass_mode == 1 or pass_mode == 3 or pass_mode == 5:
 			target = _clamp_player(receiver_position + blue_team[target_index].velocity * 0.35)
 	var direction := (target - ball_position).normalized()
@@ -579,21 +582,25 @@ func _teammate_make_decision(index: int) -> void:
 		match_message = "COMPANHEIRO FINALIZA"
 		return
 	var target_index := -1
+	var target_position: Vector2 = user_player.position
 	var best_score := -INF
+	var user_offset: Vector2 = user_player.position - carrier.position
+	best_score = user_offset.x * 0.55 - absf(user_offset.y) * 0.24 - absf(user_offset.length() - 190.0) * 0.20
 	for j in range(blue_team.size()):
 		if j == index:
 			continue
-		var receiver = blue_team[j]
+		var receiver: PlayerAgentData = blue_team[j]
 		var offset: Vector2 = receiver.position - carrier.position
 		var score: float = offset.x * 0.55 - absf(offset.y) * 0.24 - absf(offset.length() - 190.0) * 0.20
 		if score > best_score:
 			best_score = score
 			target_index = j
-	if target_index >= 0:
-		var target_position: Vector2 = blue_team[target_index].position
-		if _is_offside(target_position, carrier.position, true):
+			target_position = receiver.position
+	if best_score > -INF:
+		if offside_exempt_team != 0 and _is_offside(target_position, carrier.position, true):
 			_award_offside(true, target_position)
 			return
+		offside_exempt_team = -1
 		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
@@ -635,9 +642,10 @@ func _opponent_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = red_team[target_index].position
-		if _is_offside(target_position, carrier.position, false):
+		if offside_exempt_team != 1 and _is_offside(target_position, carrier.position, false):
 			_award_offside(false, target_position)
 			return
+		offside_exempt_team = -1
 		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
@@ -823,6 +831,7 @@ func _handle_out_of_play(out_type: String) -> void:
 			restart_position.y = center.y
 
 	_give_restart_possession(restart_team, restart_position)
+	offside_exempt_team = restart_team if restart_kind == "THROW_IN" or restart_kind == "CORNER" or restart_kind == "GOAL_KICK" else -1
 	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
 
 func _give_restart_possession(restart_team: int, restart_position: Vector2) -> void:
@@ -879,6 +888,7 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	offsides += 1
 	var defending_team := 1 if attacking_right else 0
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
+	offside_exempt_team = -1
 	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
 
 func _check_goal() -> void:
