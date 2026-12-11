@@ -45,6 +45,18 @@ func _run_smoke_test() -> void:
 		_fail("passe alto nao aplicou elevacao")
 		return
 	print("SMOKE: passe alto confirmado")
+	game._set_possession(0, -1)
+	game._shoot_ball("TRIVELA", 0.94, true)
+	if absf(game.ball_curve) < 1.0 or game.blue_shots != 1:
+		_fail("finalizacao de trivela sem efeito ou estatistica")
+		return
+	print("SMOKE: finalizacao com efeito confirmada")
+	game._set_possession(0, -1)
+	game._shoot_ball("BICO", 1.0)
+	if game.ball_velocity.length() <= 0.0:
+		_fail("bico nao gerou velocidade")
+		return
+	print("SMOKE: bico confirmado")
 	game.blue_score = 2
 	game.red_score = 1
 	game._restart_match()
