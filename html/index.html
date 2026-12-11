@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="pt-BR" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Match Simulator — Soccer Engine</title>
+    <title>FutRaça — Partida</title>
     <link rel="icon" href="../favicon.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -16,7 +16,7 @@
 
     <header class="editor-header-bar">
         <a class="brand" href="index.html">
-            <i class="fa-solid fa-futbol"></i> <span class="brand-text">Soccer Engine</span>
+            <i class="fa-solid fa-futbol"></i> <span class="brand-text">FutRaça</span>
         </a>
         <nav class="menu-items d-none d-sm-flex">
             <a class="menu-item active" href="index.html">Match Simulator</a>
@@ -38,21 +38,21 @@
                 <div class="panel-section-header">
                     <div class="header-title">
                         <i class="fa-solid fa-sliders"></i>
-                        <span>Match Setup</span>
+                        <span>Configurar partida</span>
                     </div>
                 </div>
                 <div class="panel-section-body">
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="label-retro" for="teamASelect">Team A</label>
+                            <label class="label-retro" for="teamASelect">Time A</label>
                             <select id="teamASelect" class="form-select form-select-retro"></select>
                         </div>
                         <div class="col-6">
-                            <label class="label-retro" for="teamBSelect">Team B</label>
+                            <label class="label-retro" for="teamBSelect">Time B</label>
                             <select id="teamBSelect" class="form-select form-select-retro"></select>
                         </div>
                         <div class="col-6">
-                            <label class="label-retro" for="formationASelect">Formation A</label>
+                            <label class="label-retro" for="formationASelect">Formação A</label>
                             <select id="formationASelect" class="form-select form-select-retro">
                                 <option value="4-4-2" selected>4-4-2</option>
                                 <option value="4-3-3">4-3-3</option>
@@ -65,7 +65,7 @@
                             </select>
                         </div>
                         <div class="col-6">
-                            <label class="label-retro" for="formationBSelect">Formation B</label>
+                            <label class="label-retro" for="formationBSelect">Formação B</label>
                             <select id="formationBSelect" class="form-select form-select-retro">
                                 <option value="4-4-2" selected>4-4-2</option>
                                 <option value="4-3-3">4-3-3</option>
@@ -78,15 +78,15 @@
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="label-retro" for="cameraViewSelect">Camera</label>
+                            <label class="label-retro" for="cameraViewSelect">Câmera</label>
                             <select id="cameraViewSelect" class="form-select form-select-retro">
-                                <option value="orthographic" selected>Classic Broadcast (2.5D)</option>
-                                <option value="topdown">Top-Down</option>
-                                <option value="isometric">Classic Isometric</option>
+                                <option value="orthographic" selected>Transmissão clássica</option>
+                                <option value="topdown">Visão superior</option>
+                                <option value="isometric">Isométrica</option>
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="label-retro" for="weatherSelect">Weather</label>
+                            <label class="label-retro" for="weatherSelect">Clima</label>
                             <select id="weatherSelect" class="form-select form-select-retro">
                                 <option value="fine" selected>Fine / Sunny</option>
                                 <option value="rainy">Rainy</option>
@@ -95,7 +95,7 @@
                         </div>
                         <div class="col-12">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="label-retro mb-0" for="speedSlider">Play Speed</label>
+                                <label class="label-retro mb-0" for="speedSlider">Velocidade</label>
                                 <span class="badge-retro" id="speedVal">1.00</span>
                             </div>
                             <input type="range" class="form-range" id="speedSlider" min="0.25" max="10" step="0.25" value="1.0">
@@ -107,17 +107,17 @@
                         </div>
                         <div class="col-12">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="label-retro mb-0" for="seedInput">Match Seed</label>
+                                <label class="label-retro mb-0" for="seedInput">Semente da partida</label>
                                 <span class="text-xxs text-muted">blank = random</span>
                             </div>
-                            <input type="text" class="form-control form-control-retro font-monospace" id="seedInput" placeholder="Random Seed">
+                            <input type="text" class="form-control form-control-retro font-monospace" id="seedInput" placeholder="Aleatória">
                         </div>
                     </div>
 
                     <div class="d-flex gap-1 mb-2">
-                        <button class="btn btn-custom-play flex-grow-1" id="playBtn" type="button">Start</button>
-                        <button class="btn btn-retro btn-retro-warning" id="pauseBtn" type="button" disabled>Pause</button>
-                        <button class="btn btn-retro btn-retro-danger" id="stopBtn" type="button" disabled>Stop</button>
+                        <button class="btn btn-custom-play flex-grow-1" id="playBtn" type="button">Iniciar partida</button>
+                        <button class="btn btn-retro btn-retro-warning" id="pauseBtn" type="button" disabled>Pausar</button>
+                        <button class="btn btn-retro btn-retro-danger" id="stopBtn" type="button" disabled>Encerrar</button>
                     </div>
 
                     <div class="mb-2" id="playbackContainer" style="display: none;">
@@ -136,42 +136,42 @@
             </div>
 
             <!-- Collapsed by default so Play Speed / Seed stay visible on short viewports -->
-            <details class="panel-section panel-section--collapsible" id="manualControlPanel">
+            <details class="panel-section panel-section--collapsible" id="manualControlPanel" open>
                 <summary class="panel-section-header">
                     <div class="header-title">
                         <i class="fa-solid fa-gamepad"></i>
-                        <span>Manual Control</span>
+                        <span>Controle do jogador</span>
                     </div>
                     <i class="fa-solid fa-chevron-down chevron"></i>
                 </summary>
                 <div class="panel-section-body">
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="manualControlA">
-                        <label class="form-check-label" for="manualControlA">Team A — Manual (WASD + numpad)</label>
+                        <input class="form-check-input" type="checkbox" id="manualControlA" checked>
+                        <label class="form-check-label" for="manualControlA">Controlar Time A (WASD + numérico)</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualControlB" disabled>
-                        <label class="form-check-label text-muted" for="manualControlB" title="Requires a second input device (not available yet)">Team B — Manual (coming later)</label>
+                        <label class="form-check-label text-muted" for="manualControlB" title="Requires a second input device (not available yet)">Time B — indisponível</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualAutoSwitch" checked>
-                        <label class="form-check-label" for="manualAutoSwitch">Auto-switch to pass receiver</label>
+                        <label class="form-check-label" for="manualAutoSwitch">Trocar para o jogador que recebe o passe</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualPassAssist" checked>
-                        <label class="form-check-label" for="manualPassAssist">Facing-cone pass assist</label>
+                        <label class="form-check-label" for="manualPassAssist">Assistência de direção do passe</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualAimAssist" checked>
-                        <label class="form-check-label" for="manualAimAssist">Aim assist (pass + shot)</label>
+                        <label class="form-check-label" for="manualAimAssist">Assistência de mira</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualHoldToPower" checked>
-                        <label class="form-check-label" for="manualHoldToPower">Hold-to-power (release to kick)</label>
+                        <label class="form-check-label" for="manualHoldToPower">Segurar para carregar força; soltar para chutar/passar</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualCameraFollow" checked>
-                        <label class="form-check-label" for="manualCameraFollow">Soft camera follow</label>
+                        <label class="form-check-label" for="manualCameraFollow">Câmera acompanha o jogador</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="manualScreenAware" checked>

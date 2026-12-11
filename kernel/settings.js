@@ -35,7 +35,7 @@ var Settings = {
      * Stage 4: timed headers (short/long/shot) when ball is in the air window.
      */
     manualControl: {
-        teamA: false,
+        teamA: true,
         teamB: false,
         /** When any team is manual, clamp TIME_SPEED to 1.0 for playable reaction time */
         clampSpeed: true,

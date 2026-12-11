@@ -84,7 +84,7 @@ async function initGameApp() {
     const manualScreenAware = document.getElementById('manualScreenAware');
     if (!Settings.manualControl) {
         Settings.manualControl = {
-            teamA: false,
+            teamA: true,
             teamB: false,
             clampSpeed: true,
             autoSwitchOnPass: true,

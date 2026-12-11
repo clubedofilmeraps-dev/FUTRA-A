@@ -1,7 +1,7 @@
 {
-  "name": "soccer-js",
+  "name": "futraca",
   "version": "1.0.0",
-  "description": "Simple 2D retro isometric soccer game engine",
+  "description": "FutRaça playable football game based on the MIT Soccer Engine",
   "main": "app.js",
   "scripts": {
     "build:css": "node build-styles.mjs",
