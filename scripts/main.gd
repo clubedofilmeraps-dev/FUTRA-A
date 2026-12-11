@@ -171,6 +171,8 @@ func _process(delta: float) -> void:
 		slide_timer = maxf(0.0, slide_timer - delta)
 		user_player.challenge_cooldown = maxf(0.0, user_player.challenge_cooldown - delta)
 		if penalty_mode:
+			if match_clock_running:
+				match_time += delta
 			penalty_elapsed += delta
 			_update_goalkeepers(delta)
 			if penalty_team == 0:
@@ -1642,6 +1644,12 @@ func _setup_kickoff(kickoff_team: int) -> void:
 	red_keeper.stop()
 	blue_keeper_has_ball = false
 	red_keeper_has_ball = false
+	keeper_control_mode = false
+	user_player.is_controlled = true
+	keeper_rushing = false
+	is_containing = false
+	is_jockeying = false
+	second_defender_press = false
 	keeper_hold_timer = 0.0
 	opponent_decision_timer = 0.0
 	teammate_decision_timer = 0.0
