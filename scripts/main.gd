@@ -108,6 +108,8 @@ func _ready() -> void:
 	user_player.is_controlled = true
 	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
 	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
+	_setup_kickoff(0)
+	match_message = "APITO INICIAL"
 	queue_redraw()
 
 func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array[PlayerAgentData]:
@@ -198,6 +200,8 @@ func _restart_match() -> void:
 	red_saves = 0
 	blue_possession_time = 0.0
 	red_possession_time = 0.0
+	_setup_kickoff(0)
+	match_message = "APITO INICIAL"
 
 func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
@@ -1030,29 +1034,53 @@ func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
 	if ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
 		red_score += 1
-		_reset_after_goal("GOL DO ADVERSARIO!")
+		_reset_after_goal("GOL DO ADVERSARIO!", 0)
 	elif ball_height < 24.0 and ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
 		blue_score += 1
-		_reset_after_goal("GOL DO SEU TIME!")
+		_reset_after_goal("GOL DO SEU TIME!", 1)
 
-func _reset_after_goal(message: String) -> void:
-	match_message = message
-	possession_side = -1
-	possession_index = -1
+func _setup_kickoff(kickoff_team: int) -> void:
+	# Reposiciona os 22 atletas sem recriar objetos: preserva atributos e fôlego.
+	for i in range(blue_team.size()):
+		blue_team[i].position = blue_base_positions[i]
+		blue_team[i].stop()
+		blue_team[i].challenge_cooldown = 0.0
+	for i in range(red_team.size()):
+		red_team[i].position = red_base_positions[i]
+		red_team[i].stop()
+		red_team[i].challenge_cooldown = 0.0
+	user_player.position = Vector2(570.0, 360.0)
+	user_player.stop()
+	blue_keeper.position = Vector2(field_rect.position.x + 25.0, field_rect.get_center().y)
+	blue_keeper.stop()
+	red_keeper.position = Vector2(field_rect.end.x - 25.0, field_rect.get_center().y)
+	red_keeper.stop()
 	blue_keeper_has_ball = false
 	red_keeper_has_ball = false
 	keeper_hold_timer = 0.0
 	opponent_decision_timer = 0.0
 	teammate_decision_timer = 0.0
+	tackle_cooldown = 0.0
+	slide_timer = 0.0
+	facing = Vector2.RIGHT
+	blue_carrier_facing = Vector2.RIGHT
+	red_carrier_facing = Vector2.LEFT
+	last_touch_team = -1
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
-	user_player.position = Vector2(570.0, 360.0)
-	user_player.stop()
-	facing = Vector2.RIGHT
-	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
-	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
-	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
-	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
+	ball_height = 0.0
+	ball_vertical_velocity = 0.0
+	ball_curve = 0.0
+	if kickoff_team == 0:
+		user_player.position = field_rect.get_center() + Vector2(-22.0, 0.0)
+		_set_possession(0, -1)
+	else:
+		red_team[0].position = field_rect.get_center() + Vector2(22.0, 0.0)
+		_set_possession(2, 0)
+
+func _reset_after_goal(message: String, kickoff_team: int) -> void:
+	_setup_kickoff(kickoff_team)
+	match_message = message
 
 func _set_possession(side: int, index: int) -> void:
 	if side == 0 or side == 1:
@@ -1177,7 +1205,8 @@ func _draw() -> void:
 	draw_arc(rendered_ball_position, BALL_RADIUS - 2.0, 0.0, TAU, 16, Color("#303b38"), 0.8)
 	var font := ThemeDB.fallback_font
 	if font:
-		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
+		var elapsed_match_seconds := int(round(match_time / MATCH_LENGTH * 5400.0))
+		var remaining := maxi(0, 5400 - elapsed_match_seconds)
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
 		var total_possession := blue_possession_time + red_possession_time
 		var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
