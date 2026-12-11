@@ -308,37 +308,46 @@ func _update_user_keeper(delta: float) -> void:
 		var min_x := goal_x + 10.0 if inward > 0.0 else goal_x - 165.0
 		var max_x := goal_x + 165.0 if inward > 0.0 else goal_x - 10.0
 		blue_keeper.position.x = clampf(blue_keeper.position.x, minf(min_x, max_x), maxf(min_x, max_x))
-		blue_keeper.position.y = clampf(blue_keeper.position.y, field_rect.position.y + 85.0, field_rect.end.y - 85.0)
+		blue_keeper.position.y = clampf(blue_keeper.position.y, field_rect.get_center().y - 128.0, field_rect.get_center().y + 128.0)
 		blue_keeper.velocity = movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35)
 	else:
 		blue_keeper.brake(delta)
-	# O goleiro permanece controlável enquanto tiver a bola.
+	# Distribuição manual: A lança para um companheiro; B/X chutam longo.
 	if blue_keeper_has_ball:
 		var pass_pressed := _key_just_pressed(KEY_J) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_A))
-		var clear_pressed := _key_just_pressed(KEY_I) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_B))
+		var clear_pressed := _key_just_pressed(KEY_I) or _key_just_pressed(KEY_K) or (controller and (_pad_button_just_pressed(pad, JOY_BUTTON_B) or _pad_button_just_pressed(pad, JOY_BUTTON_X)))
 		if pass_pressed or clear_pressed:
-			var target := blue_keeper.position + _blue_attack_direction() * 210.0
-			var nearest_distance := INF
-			for teammate in blue_team:
-				if teammate.sent_off:
-					continue
-				var distance := blue_keeper.position.distance_to(teammate.position)
-				if distance < nearest_distance:
-					nearest_distance = distance
-					target = teammate.position
-			var direction := (target - blue_keeper.position).normalized()
-			last_touch_team = 0
-			blue_keeper_has_ball = false
-			keeper_control_mode = false
-			user_player.is_controlled = true
-			keeper_hold_timer = 0.0
-			ball_position = blue_keeper.position + direction * 18.0
-			ball_velocity = direction * (DRIVEN_PASS_SPEED if clear_pressed else PASS_SPEED)
-			ball_height = 0.0
-			ball_vertical_velocity = 95.0 if clear_pressed else 0.0
-			possession_side = -1
-			possession_index = -1
-			match_message = "GOLEIRO: LIGAÇÃO LONGA" if clear_pressed else "GOLEIRO: PASSE"
+			_distribute_blue_keeper_ball(clear_pressed, rb)
+
+func _distribute_blue_keeper_ball(clear_ball: bool, driven: bool = false) -> void:
+	if not blue_keeper_has_ball:
+		return
+	var target := blue_keeper.position + _blue_attack_direction() * 260.0
+	if not clear_ball:
+		var nearest_distance := INF
+		for teammate in blue_team:
+			if teammate.sent_off:
+				continue
+			var distance := blue_keeper.position.distance_to(teammate.position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				target = teammate.position
+	var direction := (target - blue_keeper.position).normalized()
+	if clear_ball:
+		direction = (_blue_attack_direction() + Vector2(0.0, keeper_facing.y * 0.38)).normalized()
+	blue_keeper_has_ball = false
+	keeper_control_mode = false
+	user_player.is_controlled = true
+	keeper_hold_timer = 0.0
+	possession_side = -1
+	possession_index = -1
+	last_touch_team = 0
+	ball_position = blue_keeper.position + direction * 18.0
+	ball_velocity = direction * (DRIVEN_PASS_SPEED if driven else (KICK_SPEED * 0.88 if clear_ball else PASS_SPEED))
+	ball_height = 0.0
+	ball_vertical_velocity = 120.0 if clear_ball else 0.0
+	match_clock_running = true
+	match_message = "GOLEIRO: CHUTÃO" if clear_ball else "GOLEIRO: PASSE"
 
 func _update_user_player(delta: float) -> void:
 	if keeper_control_mode:
@@ -982,7 +991,7 @@ func _goalkeeper_target_y(keeper: PlayerAgentData, is_blue: bool) -> float:
 	var center_y := field_rect.get_center().y
 	var goal_x := (field_rect.position.x if blue_attacks_right else field_rect.end.x) if is_blue else (field_rect.end.x if blue_attacks_right else field_rect.position.x)
 	var direction := _blue_attack_direction() if is_blue else _red_attack_direction()
-	var desired_y := clampf(ball_position.y, field_rect.position.y + 70.0, field_rect.end.y - 70.0)
+	var desired_y := clampf(ball_position.y, center_y - 125.0, center_y + 125.0)
 	if possession_side == -1 and ball_velocity.dot(-direction) > 80.0 and absf(ball_velocity.x) > 35.0:
 		var time_to_line := (goal_x - ball_position.x) / ball_velocity.x
 		if time_to_line > 0.0 and time_to_line < 1.8:
@@ -992,7 +1001,7 @@ func _goalkeeper_target_y(keeper: PlayerAgentData, is_blue: bool) -> float:
 	var ball_to_goal := ball_position - goal_center
 	var angle_offset := clampf(ball_to_goal.y * 0.12, -28.0, 28.0)
 	desired_y += angle_offset * clampf(keeper.gk_positioning / 99.0, 0.35, 1.0)
-	return clampf(lerpf(center_y, desired_y, clampf(keeper.gk_positioning / 99.0, 0.45, 0.96)), field_rect.position.y + 48.0, field_rect.end.y - 48.0)
+	return clampf(lerpf(center_y, desired_y, clampf(keeper.gk_positioning / 99.0, 0.45, 0.96)), center_y - 132.0, center_y + 132.0)
 
 func _update_goalkeepers(delta: float) -> void:
 	if penalty_mode:
@@ -1000,8 +1009,11 @@ func _update_goalkeepers(delta: float) -> void:
 		return
 	if blue_keeper_has_ball or red_keeper_has_ball:
 		if blue_keeper_has_ball and keeper_control_mode:
+			keeper_hold_timer += delta
 			ball_position = blue_keeper.position + _blue_attack_direction() * 18.0
 			ball_velocity = Vector2.ZERO
+			if keeper_hold_timer >= 8.0:
+				_distribute_blue_keeper_ball(true, false)
 			return
 		keeper_hold_timer += delta
 		if blue_keeper_has_ball:
@@ -1009,7 +1021,7 @@ func _update_goalkeepers(delta: float) -> void:
 		else:
 			ball_position = red_keeper.position + _red_attack_direction() * 18.0
 		ball_velocity = Vector2.ZERO
-		if keeper_hold_timer >= (5.5 if blue_keeper_has_ball else 1.0):
+		if keeper_hold_timer >= (8.0 if blue_keeper_has_ball else 2.0):
 			# Guardar a equipe antes de limpar a posse; caso contrário, o goleiro
 			# vermelho acabava usando o atributo de reposição do goleiro azul.
 			var blue_distribution := blue_keeper_has_ball
@@ -1582,8 +1594,8 @@ func _award_free_kick(restart_team: int, foul_position: Vector2, message: String
 
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
-	var crossed_left := ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH
-	var crossed_right := ball_height < 24.0 and ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH
+	var crossed_left := ball_height < 24.0 and ball_position.x < field_rect.position.x - BALL_RADIUS and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH - BALL_RADIUS
+	var crossed_right := ball_height < 24.0 and ball_position.x > field_rect.end.x + BALL_RADIUS and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH - BALL_RADIUS
 	if not crossed_left and not crossed_right:
 		return
 	var blue_scored := (crossed_right and blue_attacks_right) or (crossed_left and not blue_attacks_right)
@@ -1640,9 +1652,14 @@ func _setup_kickoff(kickoff_team: int) -> void:
 	ball_vertical_velocity = 0.0
 	ball_curve = 0.0
 	if kickoff_team == 0:
+		for athlete in red_team:
+			athlete.position.x = maxf(athlete.position.x, center.x + 112.0) if blue_attacks_right else minf(athlete.position.x, center.x - 112.0)
 		user_player.position = center - blue_direction * 22.0
 		_set_possession(0, -1)
 	else:
+		for athlete in blue_team:
+			athlete.position.x = minf(athlete.position.x, center.x - 112.0) if blue_attacks_right else maxf(athlete.position.x, center.x + 112.0)
+		user_player.position = center - blue_direction * 112.0
 		red_team[0].position = center - red_direction * 22.0
 		_set_possession(2, 0)
 
