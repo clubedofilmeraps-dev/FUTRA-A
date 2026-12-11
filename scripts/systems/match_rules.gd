@@ -77,3 +77,12 @@ static func is_offside(
 	if second_defender_x == INF:
 		return false
 	return receiver_position.x < second_defender_x - 2.0
+
+
+static func is_penalty_area(position: Vector2, attacking_right: bool, field: Rect2, depth: float = 125.0, half_width: float = 132.0) -> bool:
+	var center_y := field.get_center().y
+	if absf(position.y - center_y) > half_width:
+		return false
+	if attacking_right:
+		return position.x >= field.end.x - depth
+	return position.x <= field.position.x + depth
