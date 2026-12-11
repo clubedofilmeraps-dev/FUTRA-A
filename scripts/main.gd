@@ -113,7 +113,7 @@ func _process(delta: float) -> void:
 		if not match_finished:
 			match_paused = not match_paused
 			match_message = "PAUSADO" if match_paused else "JOGO EM ANDAMENTO"
-	if Input.is_key_just_pressed(KEY_R):
+	if _key_just_pressed(KEY_R):
 		_restart_match()
 	if not match_finished and not match_paused:
 		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
@@ -239,14 +239,14 @@ func _update_user_player(delta: float) -> void:
 	var b_pressed := (controller and _pad_button(pad, JOY_BUTTON_B)) or _key_down(KEY_I)
 	var x_pressed := (controller and _pad_button(pad, JOY_BUTTON_X)) or _key_down(KEY_K)
 	var y_pressed := (controller and _pad_button(pad, JOY_BUTTON_Y)) or _key_down(KEY_L)
-	var a_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_A)) or Input.is_key_just_pressed(KEY_J)
-	var b_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_B)) or Input.is_key_just_pressed(KEY_I)
-	var x_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_X)) or Input.is_key_just_pressed(KEY_K)
-	var y_just_pressed := (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_Y)) or Input.is_key_just_pressed(KEY_L)
+	var a_just_pressed := (controller and _pad_button_just_pressed(pad, JOY_BUTTON_A)) or _key_just_pressed(KEY_J)
+	var b_just_pressed := (controller and _pad_button_just_pressed(pad, JOY_BUTTON_B)) or _key_just_pressed(KEY_I)
+	var x_just_pressed := (controller and _pad_button_just_pressed(pad, JOY_BUTTON_X)) or _key_just_pressed(KEY_K)
+	var y_just_pressed := (controller and _pad_button_just_pressed(pad, JOY_BUTTON_Y)) or _key_just_pressed(KEY_L)
 	is_containing = a_pressed and possession_side != 0
 	second_defender_press = rb and a_pressed and possession_side != 0
 	keeper_rushing = y_pressed and possession_side != 0 and ball_position.x < field_rect.position.x + 150.0
-	var switch_just_pressed := Input.is_key_just_pressed(KEY_TAB) or (controller and Input.is_joy_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
+	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
