@@ -243,7 +243,6 @@ func attribute_overall(group: String) -> float:
 	return 0.0
 func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinting: bool = false) -> void:
 	var normalized_direction := direction.normalized() if direction.length_squared() > 0.001 else Vector2.ZERO
-	var stamina_factor := 0.72 if stamina <= 0.0 else (0.88 if stamina < 20.0 else 1.0)
 	var speed := effective_speed(base_speed)
 	if sprinting and normalized_direction != Vector2.ZERO and stamina > 0.0:
 		speed *= 1.42
@@ -254,6 +253,11 @@ func apply_movement(direction: Vector2, base_speed: float, delta: float, sprinti
 	var response := (0.65 + acceleration / 100.0) * 520.0
 	velocity = velocity.move_toward(target_velocity, response * delta)
 	position += velocity * delta
+
+func brake(delta: float, deceleration: float = 900.0) -> void:
+	velocity = velocity.move_toward(Vector2.ZERO, maxf(0.0, deceleration) * delta)
+	position += velocity * delta
+	stamina = minf(max_stamina, stamina + (4.0 + stamina_rating * 0.06) * delta)
 
 func technical_factor(attribute: float) -> float:
 	return 0.78 + clampf(attribute, 1.0, 99.0) / 220.0
