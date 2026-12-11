@@ -364,6 +364,8 @@ func _update_user_player(delta: float) -> void:
 	is_jockeying = lt and possession_side != 0
 
 	if movement.length_squared() > 0.001:
+		if possession_side == 0 and not match_clock_running:
+			match_clock_running = true
 		facing = movement.normalized()
 		var speed := PLAYER_SPEED
 		if rb:
@@ -775,6 +777,8 @@ func _update_opponents(delta: float) -> void:
 		if possession_side == 2 and possession_index == i:
 			ball_position = red_team[i].position + red_carrier_facing * 21.0
 			opponent_decision_timer += delta
+			if not match_clock_running and opponent_decision_timer >= 0.35:
+				match_clock_running = true
 			if opponent_decision_timer > 1.30:
 				_opponent_make_decision(i)
 
@@ -1242,7 +1246,7 @@ func _resolve_ball_challenges(_delta: float) -> void:
 func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 	for i in range(red_team.size()):
 		var defender: PlayerAgentData = red_team[i]
-		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 30.0:
 			continue
 		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
@@ -1263,7 +1267,7 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	for i in range(blue_team.size()):
 		var defender: PlayerAgentData = blue_team[i]
-		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 30.0:
 			continue
 		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
@@ -1724,8 +1728,8 @@ func _resolve_player_spacing(delta: float) -> void:
 		for j in range(i + 1, all_positions.size()):
 			var offset: Vector2 = all_positions[j] - all_positions[i]
 			var distance := offset.length()
-			if distance > 0.001 and distance < PLAYER_RADIUS * 1.55:
-				var push := offset.normalized() * ((PLAYER_RADIUS * 1.55 - distance) * 0.5)
+			if distance > 0.001 and distance < PLAYER_RADIUS * 1.95:
+				var push := offset.normalized() * ((PLAYER_RADIUS * 1.95 - distance) * 0.5)
 				all_positions[i] -= push
 				all_positions[j] += push
 	user_player.position = _clamp_player(all_positions[0])
