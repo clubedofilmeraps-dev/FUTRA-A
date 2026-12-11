@@ -6,7 +6,7 @@ Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 
 
 O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações, desarmes, carrinhos, goleiros, placar, cronômetro, pausa e reinício. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
 
-Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais.
+Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais. O goleiro possui também `gk_penalty_saving`, atributo específico para defender cobranças de pênalti, separado de `penalties`, que representa a capacidade de bater a cobrança.
 
 ## Controles
 
