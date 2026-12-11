@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Física independente da bola. Mantém a simulação leve para PCs modestos.
+# A bola não ricocheteia nas linhas: o sistema informa a saída para as regras da partida.
 static func integrate(
 	position: Vector2,
 	velocity: Vector2,
@@ -25,24 +26,23 @@ static func integrate(
 			next_vertical_velocity = 0.0
 			next_velocity *= 0.88
 
-	var top := field.position.y + radius
-	var bottom := field.end.y - radius
-	if next_position.y < top or next_position.y > bottom:
-		next_velocity.y *= -0.72
-	next_position.y = clampf(next_position.y, top, bottom)
+	var center_y := field.get_center().y
+	var crossed_left := next_position.x < field.position.x - radius
+	var crossed_right := next_position.x > field.end.x + radius
+	var inside_goal_mouth := next_height < 24.0 and absf(next_position.y - center_y) <= goal_half_width
+	var out_type := ""
 
-	var left := field.position.x + radius
-	var right := field.end.x - radius
-	if next_position.x < left and absf(next_position.y - field.get_center().y) > goal_half_width:
-		next_velocity.x *= -0.72
-		next_position.x = left
-	elif next_position.x > right and absf(next_position.y - field.get_center().y) > goal_half_width:
-		next_velocity.x *= -0.72
-		next_position.x = right
+	if crossed_left and not inside_goal_mouth:
+		out_type = "left_goal_line"
+	elif crossed_right and not inside_goal_mouth:
+		out_type = "right_goal_line"
+	elif next_position.y < field.position.y - radius or next_position.y > field.end.y + radius:
+		out_type = "touchline"
 
 	return {
 		"position": next_position,
 		"velocity": next_velocity,
 		"height": next_height,
-		"vertical_velocity": next_vertical_velocity
+		"vertical_velocity": next_vertical_velocity,
+		"out_type": out_type
 	}
