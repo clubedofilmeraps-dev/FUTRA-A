@@ -182,7 +182,7 @@ func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
 	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 	var red_percent := 100 - blue_percent
-	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes]
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -741,6 +741,7 @@ func _resolve_ball_challenges(_delta: float) -> void:
 				var ball_protection: float = (user_player.ball_control + user_player.composure + user_player.strength) / 3.0
 				var steal_chance: float = clampf(0.30 + (defensive_skill - ball_protection) / 180.0, 0.12, 0.48)
 				if randf() <= steal_chance:
+					red_tackles += 1
 					_set_possession(-1, -1)
 					ball_position = (user_player.position + opponent.position) * 0.5
 					ball_velocity = (opponent.position - user_player.position).normalized() * 105.0
@@ -891,7 +892,7 @@ func _draw() -> void:
 		var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 		var red_percent := 100 - blue_percent
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
+		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d-%d | DEFESAS %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X passe alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/LB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
