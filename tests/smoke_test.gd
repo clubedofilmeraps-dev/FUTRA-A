@@ -77,6 +77,7 @@ func _run_smoke_test() -> void:
 	print("SMOKE: simulando partida completa")
 	for frame in range(5400):
 		game._process(1.0 / 30.0)
+	print("SMOKE: tempo final %.3f | pausado=%s | finalizado=%s" % [game.match_time, str(game.match_paused), str(game.match_finished)])
 	if not game.match_finished or game.match_time < 179.9:
 		_fail("partida nao chegou ao fim apos 180 segundos simulados")
 		return
