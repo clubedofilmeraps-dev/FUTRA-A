@@ -188,7 +188,10 @@ func _process(delta: float) -> void:
 				match_finished = true
 				match_message = "FIM DE JOGO | " + _match_summary()
 			else:
-				_update_user_player(delta)
+				if not user_player.sent_off:
+					_update_user_player(delta)
+				else:
+					user_player.stop()
 				_update_teammates(delta)
 				_update_opponents(delta)
 				_update_goalkeepers(delta)
@@ -1027,7 +1030,7 @@ func _resolve_ball_challenges(_delta: float) -> void:
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
 		if _resolve_blue_carrier_challenge(red_team[possession_index]):
 			return
-		if user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
+		if not user_player.sent_off and user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
 			var pressure := (user_player.position - red_team[possession_index].position).normalized()
 			if pressure.dot(facing) > 0.55 and is_containing:
 				_set_possession(-1, -1)
@@ -1038,7 +1041,7 @@ func _resolve_ball_challenges(_delta: float) -> void:
 func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 	for i in range(red_team.size()):
 		var defender: PlayerAgentData = red_team[i]
-		if defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
 			continue
 		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
@@ -1059,7 +1062,7 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	for i in range(blue_team.size()):
 		var defender: PlayerAgentData = blue_team[i]
-		if defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
 			continue
 		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
