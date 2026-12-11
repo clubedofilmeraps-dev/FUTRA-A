@@ -1,6 +1,7 @@
 extends Node2D
 
 const BallPhysics = preload("res://scripts/systems/ball_physics.gd")
+const MatchRules = preload("res://scripts/systems/match_rules.gd")
 const MatchFormations = preload("res://scripts/data/match_formations.gd")
 const TeamMovement = preload("res://scripts/systems/team_movement.gd")
 const PlayerRoles = preload("res://scripts/data/player_roles.gd")
@@ -40,6 +41,12 @@ var match_finished := false
 var match_paused := false
 var blue_team: Array[PlayerAgentData] = []
 var red_team: Array[PlayerAgentData] = []
+var blue_base_positions: Array[Vector2] = []
+var red_base_positions: Array[Vector2] = []
+var last_touch_team := -1 # 0 = azul, 1 = vermelho
+var throw_ins := 0
+var corners := 0
+var goal_kicks := 0
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
 var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
@@ -92,9 +99,11 @@ func _ready() -> void:
 	print("FutRaça iniciado | Godot ", Engine.get_version_info().string,
 		" | Renderizador: ", RenderingServer.get_current_rendering_method(),
 		" | Adaptador: ", RenderingServer.get_video_adapter_name())
+	blue_base_positions = MatchFormations.blue_outfield()
+	red_base_positions = MatchFormations.red_outfield()
 	user_player.is_controlled = true
-	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
-	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
+	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
+	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
 	queue_redraw()
 
 func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array[PlayerAgentData]:
@@ -140,6 +149,10 @@ func _process(delta: float) -> void:
 	frame_just_pressed_buttons.clear()
 
 func _restart_match() -> void:
+	last_touch_team = -1
+	throw_ins = 0
+	corners = 0
+	goal_kicks = 0
 	blue_score = 0
 	red_score = 0
 	match_time = 0.0
@@ -147,8 +160,8 @@ func _restart_match() -> void:
 	match_paused = false
 	user_player = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
 	user_player.is_controlled = true
-	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
-	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
+	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
+	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
 	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
 	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 	ball_position = field_rect.get_center()
@@ -182,7 +195,7 @@ func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
 	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 	var red_percent := 100 - blue_percent
-	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves]
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -223,8 +236,7 @@ func _update_user_player(delta: float) -> void:
 			speed *= 0.82 + user_player.technical_factor(ball_carry_quality) * 0.15
 		user_player.apply_movement(movement, speed, delta, rt)
 	else:
-		user_player.stop()
-		user_player.stamina = minf(user_player.max_stamina, user_player.stamina + 8.0 * delta)
+		user_player.brake(delta)
 	if is_jockeying or is_containing:
 		var defensive_target := ball_position
 		if possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
@@ -246,7 +258,8 @@ func _update_user_player(delta: float) -> void:
 	is_containing = a_pressed and possession_side != 0
 	second_defender_press = rb and a_pressed and possession_side != 0
 	keeper_rushing = y_pressed and possession_side != 0 and ball_position.x < field_rect.position.x + 150.0
-	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
+	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
+	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_STICK))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
@@ -446,7 +459,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			match_message = "DISPUTA DE BOLA!"
 
 func _update_teammates(delta: float) -> void:
-	var bases: Array[Vector2] = MatchFormations.blue_outfield()
+	var bases: Array[Vector2] = blue_base_positions
 	var blue_chaser := -1
 	var nearest := INF
 	if possession_side == -1 or possession_side == 2:
@@ -489,7 +502,7 @@ func _update_teammates(delta: float) -> void:
 		var previous_position: Vector2 = blue_team[i].position
 		blue_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		blue_team[i].velocity = (blue_team[i].position - previous_position) / maxf(delta, 0.0001)
-		blue_team[i].stamina = minf(blue_team[i].max_stamina, blue_team[i].stamina + 8.0 * delta)
+		_update_ai_stamina(blue_team[i], blue_team[i].position.distance_to(previous_position), delta)
 		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < maxf(180.0, blue_team[i].reactions * 2.2):
 			_set_possession(1, i)
 		if possession_side == 1 and possession_index == i:
@@ -498,6 +511,7 @@ func _update_teammates(delta: float) -> void:
 				_teammate_make_decision(i)
 
 func _update_opponents(delta: float) -> void:
+	var red_bases: Array[Vector2] = red_base_positions
 	var nearest_index := 0
 	var nearest_distance := INF
 	for i in range(red_team.size()):
@@ -508,7 +522,6 @@ func _update_opponents(delta: float) -> void:
 	if possession_side == 2 and possession_index >= 0:
 		nearest_index = possession_index
 	for i in range(red_team.size()):
-		var red_bases: Array[Vector2] = MatchFormations.red_outfield()
 		var target: Vector2 = red_bases[i]
 		if possession_side == 2 and possession_index == i:
 			target = Vector2(field_rect.position.x + 90.0, clampf(red_team[i].position.y + (field_rect.get_center().y - red_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
@@ -527,7 +540,7 @@ func _update_opponents(delta: float) -> void:
 		var previous_position: Vector2 = red_team[i].position
 		red_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		red_team[i].velocity = (red_team[i].position - previous_position) / maxf(delta, 0.0001)
-		red_team[i].stamina = minf(red_team[i].max_stamina, red_team[i].stamina + 8.0 * delta)
+		_update_ai_stamina(red_team[i], red_team[i].position.distance_to(previous_position), delta)
 		if i == nearest_index and possession_side != 2 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
@@ -620,6 +633,15 @@ func _nearest_opponent_distance(position: Vector2) -> float:
 	for opponent in red_team:
 		nearest = minf(nearest, position.distance_to(opponent.position))
 	return nearest
+
+func _update_ai_stamina(player: PlayerAgentData, moved_distance: float, delta: float) -> void:
+	var movement_speed := moved_distance / maxf(delta, 0.0001)
+	if movement_speed > 50.0:
+		var effort_cost := 0.55 + player.stamina_rating * 0.008
+		player.stamina = maxf(0.0, player.stamina - effort_cost * delta)
+	else:
+		var recovery := 2.8 + player.stamina_rating * 0.025
+		player.stamina = minf(player.max_stamina, player.stamina + recovery * delta)
 func _update_goalkeepers(delta: float) -> void:
 	if blue_keeper_has_ball or red_keeper_has_ball:
 		keeper_hold_timer += delta
@@ -672,6 +694,7 @@ func _keeper_save_reach(keeper: PlayerAgentData) -> float:
 	return 20.0 + ability * 0.13
 
 func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
+	last_touch_team = 0 if is_blue else 1
 	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
 	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
 	var catch_chance := clampf(0.25 + handling_factor * 0.40 + reflex_factor * 0.20, 0.35, 0.88)
@@ -727,6 +750,10 @@ func _update_ball(delta: float) -> void:
 	ball_velocity = physics_state.velocity
 	ball_height = physics_state.height
 	ball_vertical_velocity = physics_state.vertical_velocity
+	var out_type: String = str(physics_state.get("out_type", ""))
+	if not out_type.is_empty():
+		_handle_out_of_play(out_type)
+		return
 	if absf(ball_curve) > 0.1 and ball_velocity.length_squared() > 1.0:
 		ball_velocity += ball_velocity.orthogonal().normalized() * ball_curve * delta
 		ball_curve = move_toward(ball_curve, 0.0, 24.0 * delta)
@@ -756,6 +783,62 @@ func _resolve_ball_challenges(_delta: float) -> void:
 				ball_velocity = pressure * 90.0
 				match_message = "PRESSÃO: BOLA SOLTA!"
 
+func _handle_out_of_play(out_type: String) -> void:
+	var decision := MatchRules.restart_decision(out_type, last_touch_team)
+	var restart_team: int = int(decision["team"])
+	var restart_kind: String = str(decision["kind"])
+	var center := field_rect.get_center()
+	var restart_position := center
+
+	match restart_kind:
+		"THROW_IN":
+			throw_ins += 1
+			restart_position.x = clampf(ball_position.x, field_rect.position.x + 35.0, field_rect.end.x - 35.0)
+			restart_position.y = field_rect.position.y + 8.0 if ball_position.y < center.y else field_rect.end.y - 8.0
+		"CORNER":
+			corners += 1
+			restart_position.x = field_rect.position.x + 9.0 if out_type == "left_goal_line" else field_rect.end.x - 9.0
+			restart_position.y = field_rect.position.y + 9.0 if ball_position.y < center.y else field_rect.end.y - 9.0
+		"GOAL_KICK":
+			goal_kicks += 1
+			restart_position.x = field_rect.position.x + 72.0 if out_type == "left_goal_line" else field_rect.end.x - 72.0
+			restart_position.y = center.y
+
+	if restart_team == 0:
+		var nearest_blue := -1
+		var nearest_distance := user_player.position.distance_squared_to(restart_position)
+		for i in range(blue_team.size()):
+			var candidate_distance: float = blue_team[i].position.distance_squared_to(restart_position)
+			if candidate_distance < nearest_distance:
+				nearest_distance = candidate_distance
+				nearest_blue = i
+		if nearest_blue < 0:
+			user_player.position = restart_position
+			user_player.stop()
+			facing = Vector2.RIGHT
+			_set_possession(0, -1)
+		else:
+			blue_team[nearest_blue].position = restart_position
+			blue_team[nearest_blue].velocity = Vector2.ZERO
+			blue_carrier_facing = Vector2.RIGHT
+			_set_possession(1, nearest_blue)
+	else:
+		var nearest_red := 0
+		var nearest_red_distance := INF
+		for i in range(red_team.size()):
+			var candidate_distance: float = red_team[i].position.distance_squared_to(restart_position)
+			if candidate_distance < nearest_red_distance:
+				nearest_red_distance = candidate_distance
+				nearest_red = i
+		red_team[nearest_red].position = restart_position
+		red_team[nearest_red].velocity = Vector2.ZERO
+		red_carrier_facing = Vector2.LEFT
+		_set_possession(2, nearest_red)
+
+	ball_position = restart_position
+	ball_velocity = Vector2.ZERO
+	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
+
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
 	if ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
@@ -779,12 +862,16 @@ func _reset_after_goal(message: String) -> void:
 	user_player.position = Vector2(570.0, 360.0)
 	user_player.stop()
 	facing = Vector2.RIGHT
-	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
-	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
+	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
+	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
 	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
 	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 
 func _set_possession(side: int, index: int) -> void:
+	if side == 0 or side == 1:
+		last_touch_team = 0
+	elif side == 2:
+		last_touch_team = 1
 	ball_curve = 0.0
 	possession_side = side
 	possession_index = index
@@ -795,6 +882,10 @@ func _set_possession(side: int, index: int) -> void:
 	teammate_decision_timer = 0.0
 
 func _release_ball(velocity: Vector2, lift: float = 0.0, curve: float = 0.0) -> void:
+	if possession_side == 0 or possession_side == 1:
+		last_touch_team = 0
+	elif possession_side == 2:
+		last_touch_team = 1
 	ball_curve = curve
 	possession_side = -1
 	possession_index = -1
