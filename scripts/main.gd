@@ -193,7 +193,7 @@ func _process(delta: float) -> void:
 				match_finished = true
 				match_message = "FIM DE JOGO | " + _match_summary()
 			else:
-				if not user_player.sent_off:
+				if keeper_control_mode or not user_player.sent_off:
 					_update_user_player(delta)
 				else:
 					user_player.stop()
@@ -1283,7 +1283,7 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 	var ball_access := defender.position.distance_to(ball_position) < 46.0
 	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
-	if randf() < foul_chance:
+	if ball_access and randf() < foul_chance:
 		fouls_red += 1
 		_issue_card(defender, true, false)
 		_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
@@ -1319,7 +1319,7 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 	var ball_access := defender.position.distance_to(ball_position) < 46.0
 	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
-	if randf() < foul_chance:
+	if ball_access and randf() < foul_chance:
 		fouls_blue += 1
 		_issue_card(defender, false, false)
 		_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
