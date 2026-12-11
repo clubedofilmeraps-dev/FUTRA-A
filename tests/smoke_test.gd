@@ -17,6 +17,18 @@ func _fail(message: String) -> void:
 
 func _run_smoke_test() -> void:
 	print("SMOKE: iniciando")
+	var menu_packed: PackedScene = load("res://scenes/menu.tscn")
+	if menu_packed == null:
+		_fail("cena do menu principal nao carregou")
+		return
+	var menu_instance = menu_packed.instantiate()
+	root.add_child(menu_instance)
+	if menu_instance.get_child_count() < 2:
+		_fail("menu principal nao construiu a interface")
+		return
+	print("SMOKE: menu principal carregado")
+	menu_instance.queue_free()
+	await process_frame
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	if packed == null:
 		_fail("cena principal nao carregou")
