@@ -33,3 +33,23 @@ Este lote corrige primeiro o ciclo de entrada e saída: `scenes/menu.tscn` é ag
 3. Construir testes de regressão para recepção, posse, passes, chutes, goleiros, reposições, faltas, impedimento, cartões e transições de tela.
 4. Rodar partidas determinísticas repetidas e medir métricas (passes completos, perdas, finalizações, gols, colisões inválidas e jogadores presos).
 5. Só depois de estabilizar o motor, ampliar animações, opções de partida e conteúdo.
+
+## Auditoria de simulação — dezembro de 2026
+
+### Referências externas adicionais
+
+- **Open Clutch XI** (EPL-2.0): referência mais completa encontrada para arquitetura de partida jogável. O projeto separa simulação determinística e apresentação, usa snapshots de quadro, comandos independentes do dispositivo, fases explícitas de partida, IA baseada em utilidade e bola que não fica permanentemente colada ao atleta. É um jogo 3D TypeScript/Three.js para navegador; não é uma substituição direta para o FutRaça em Godot 2D. A licença EPL-2.0 também precisa ser respeitada caso algum código seja reutilizado. Nesta auditoria, foram estudados os padrões arquiteturais; nenhum código-fonte foi copiado.
+- **2D Soccer AI** (MIT): continua útil como referência leve de futebol 11x11 visto de cima, especialmente atribuição de perseguidor, manutenção de formação, inércia e escolha de passes com corredor livre.
+- **Godot 4.5 — Physics Introduction / Idle and Physics Processing**: orienta manter atualizações relacionadas à simulação em frequência fixa, separadas da taxa variável de renderização.
+
+### Correções aplicadas
+
+- A partida deixou de avançar toda dentro do callback de renderização sem controle de frequência. O motor agora usa acumulador com passo fixo de 1/60 s; o renderizador pode continuar limitado a 30 FPS para preservar desempenho em computadores modestos.
+- O acumulador é limpo ao reiniciar a partida e quando o jogo está pausado ou encerrado.
+- Entradas de pressionamento (passe, chute e comandos equivalentes) são consumidas apenas uma vez, mesmo se um frame precisar executar vários passos de simulação.
+- Corrigido o contador de passes do time azul: o passe humano era executado e a bola era liberada, mas a estatística não era incrementada.
+- A validação agora inclui uma simulação de dez segundos de jogo 11x11, verificando valores finitos e limites do campo para bola e atletas ativos, além dos testes existentes de pausa, retomada, passe e regras.
+
+### Limites atuais
+
+O teste de dez segundos é uma verificação de estabilidade do loop, não prova de realismo tático, qualidade visual ou compatibilidade com GPU física. O CI headless também não consegue confirmar a sensação de controle no PC-alvo. Próximas auditorias devem medir partidas completas com sementes fixas, registrar eventos e estatísticas, e investigar recepção, drible, pressão, marcação e comportamento dos goleiros antes de ampliar conteúdo.
