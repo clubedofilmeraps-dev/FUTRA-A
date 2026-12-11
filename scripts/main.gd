@@ -955,6 +955,10 @@ func _draw() -> void:
 	var viewport := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, viewport), BACKGROUND, true)
 	draw_rect(field_rect, FIELD, true)
+	var stripe_height := field_rect.size.y / 12.0
+	for stripe in range(12):
+		if stripe % 2 == 0:
+			draw_rect(Rect2(Vector2(field_rect.position.x, field_rect.position.y + stripe * stripe_height), Vector2(field_rect.size.x, stripe_height)), Color(0.02, 0.06, 0.03, 0.07), true)
 	draw_rect(field_rect, LINE, false, 3.0)
 	var center := field_rect.get_center()
 	draw_line(Vector2(center.x, field_rect.position.y), Vector2(center.x, field_rect.end.y), LINE, 2.0)
@@ -964,17 +968,26 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(field_rect.end.x - 115.0, center.y - 115.0), Vector2(115.0, 230.0)), LINE, false, 2.0)
 	draw_rect(Rect2(Vector2(field_rect.position.x, center.y - 55.0), Vector2(35.0, 110.0)), LINE, false, 2.0)
 	draw_rect(Rect2(Vector2(field_rect.end.x - 35.0, center.y - 55.0), Vector2(35.0, 110.0)), LINE, false, 2.0)
+	draw_circle(Vector2(field_rect.position.x + 170.0, center.y), 3.5, LINE)
+	draw_circle(Vector2(field_rect.end.x - 170.0, center.y), 3.5, LINE)
+	draw_arc(Vector2(field_rect.position.x + 115.0, center.y), 75.0, -0.95, 0.95, 24, LINE, 2.0)
+	draw_arc(Vector2(field_rect.end.x - 115.0, center.y), 75.0, PI - 0.95, PI + 0.95, 24, LINE, 2.0)
 	draw_rect(Rect2(Vector2(field_rect.position.x - 12.0, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	draw_rect(Rect2(Vector2(field_rect.end.x, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	for teammate in blue_team:
-		_draw_player(teammate.position, BLUE)
+		_draw_player(teammate.position, BLUE, false, teammate.shirt_number)
 	for opponent in red_team:
-		_draw_player(opponent.position, RED)
-	_draw_player(blue_keeper.position, Color("#7bdff2"))
-	_draw_player(red_keeper.position, Color("#ffd166"))
-	_draw_player(user_player.position, BLUE, true)
-	draw_circle(ball_position + Vector2(0.0, 3.0), BALL_RADIUS + 2.0 + ball_height * 0.025, Color(0.04, 0.07, 0.05, 0.34))
-	draw_circle(ball_position - Vector2(0.0, ball_height), BALL_RADIUS + ball_height * 0.018, BALL_COLOR)
+		_draw_player(opponent.position, RED, false, opponent.shirt_number)
+	_draw_player(blue_keeper.position, Color("#7bdff2"), false, blue_keeper.shirt_number)
+	_draw_player(red_keeper.position, Color("#ffd166"), false, red_keeper.shirt_number)
+	_draw_player(user_player.position, BLUE, true, user_player.shirt_number)
+	var shadow_radius := BALL_RADIUS + 2.0 + clampf(ball_height * 0.004, 0.0, 4.0)
+	var shadow_alpha := clampf(0.34 - ball_height * 0.0012, 0.08, 0.34)
+	draw_circle(ball_position + Vector2(1.0, 4.0), shadow_radius, Color(0.04, 0.07, 0.05, shadow_alpha))
+	var rendered_ball_position := ball_position - Vector2(0.0, ball_height)
+	draw_circle(rendered_ball_position, BALL_RADIUS + 1.0, Color("#18221e"))
+	draw_circle(rendered_ball_position, BALL_RADIUS - 1.0, BALL_COLOR)
+	draw_arc(rendered_ball_position, BALL_RADIUS - 2.0, 0.0, TAU, 16, Color("#303b38"), 0.8)
 	var font := ThemeDB.fallback_font
 	if font:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
@@ -988,9 +1001,17 @@ func _draw() -> void:
 		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X passe alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/LB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
-func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
+func _draw_player(position: Vector2, color: Color, is_user: bool = false, shirt_number: int = 0) -> void:
+	# Atletas em formas vetoriais: sem spritesheets ou texturas pesadas.
+	draw_circle(position + Vector2(0.0, 4.0), PLAYER_RADIUS + 1.0, Color(0.02, 0.04, 0.05, 0.34))
 	if is_user:
-		draw_circle(position, PLAYER_RADIUS + 4.0, Color.WHITE)
+		draw_circle(position, PLAYER_RADIUS + 4.0, Color("#f6f7e8"))
+	draw_circle(position, PLAYER_RADIUS + 1.5, Color("#15231d"))
 	draw_circle(position, PLAYER_RADIUS, color)
+	draw_arc(position, PLAYER_RADIUS - 1.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.34), 1.2)
+	draw_circle(position + Vector2(-4.0, -5.0), 3.0, Color(1.0, 1.0, 1.0, 0.16))
+	var font := ThemeDB.fallback_font
+	if font and shirt_number > 0:
+		draw_string(font, Vector2(position.x - 12.0, position.y + 4.0), str(shirt_number), HORIZONTAL_ALIGNMENT_CENTER, 24.0, 10, Color("#f8f8f2"))
 	if is_user:
-		draw_line(position, position + facing * 23.0, Color.WHITE, 3.0)
+		draw_line(position, position + facing * 23.0, Color.WHITE, 2.5)
