@@ -49,6 +49,35 @@ func _run_smoke_test() -> void:
 	if game.user_player.position.distance_to(game.field_rect.get_center()) > 500.0:
 		_fail("tiro de meta teleportou o atacante para a frente")
 		return
+	game._distribute_blue_keeper_ball(false, false)
+	if game.blue_keeper_has_ball or game.keeper_control_mode or not game.match_clock_running or game.ball_velocity.length() < 1.0:
+		_fail("passe manual do goleiro nao liberou a bola nem retomou o relogio")
+		return
+	game._restart_match()
+	game._give_restart_possession(0, Vector2(game.field_rect.position.x + 72.0, game.field_rect.get_center().y), "GOAL_KICK")
+	game._update_goalkeepers(8.0)
+	if game.blue_keeper_has_ball or game.keeper_control_mode:
+		_fail("goleiro reteve a bola por mais de oito segundos")
+		return
+	game._restart_match()
+	var keeper_center_y: float = game.field_rect.get_center().y
+	var keeper_target_y: float = game._goalkeeper_target_y(game.blue_keeper, true)
+	if keeper_target_y < keeper_center_y - 132.1 or keeper_target_y > keeper_center_y + 132.1:
+		_fail("goleiro saiu da faixa lateral de protecao da area")
+		return
+	game._restart_match()
+	var kickoff_center: Vector2 = game.field_rect.get_center()
+	game._setup_kickoff(1)
+	for athlete in game.blue_team:
+		if game.blue_attacks_right and athlete.position.x > kickoff_center.x - 111.0:
+			_fail("jogador azul invadiu o campo adversario na saida vermelha")
+			return
+		if not game.blue_attacks_right and athlete.position.x < kickoff_center.x + 111.0:
+			_fail("jogador azul invadiu o campo adversario na saida vermelha")
+			return
+	if game.user_player.position.distance_to(game.ball_position) < 105.0:
+		_fail("adversario ficou a menos de 9,15 m na saida vermelha")
+		return
 	game._restart_match()
 	game.user_player.position = Vector2(450.0, 250.0)
 	game._set_possession(-1, -1)
