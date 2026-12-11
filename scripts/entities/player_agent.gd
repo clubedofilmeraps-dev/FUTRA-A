@@ -10,6 +10,7 @@ var team_id: int
 var shirt_number: int
 var stamina: float = 100.0 # Fôlego atual durante a partida (estado dinâmico).
 var challenge_cooldown: float = 0.0 # Intervalo entre tentativas físicas da IA.
+var dribble_touch_timer: float = 0.0 # Tempo até o próximo toque de condução.
 var yellow_cards: int = 0
 var sent_off: bool = false
 var max_stamina: float = 100.0
