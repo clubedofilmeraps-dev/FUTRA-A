@@ -51,6 +51,18 @@ func _run_smoke_test() -> void:
 		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
 	print("SMOKE: 22 atletas confirmados")
+	var lane_test_player = game.red_team[0]
+	var lane_test_original: Vector2 = lane_test_player.position
+	lane_test_player.position = Vector2(200.0, 100.0)
+	if game._pass_lane_clear(Vector2(100.0, 100.0), Vector2(300.0, 100.0), [lane_test_player], 25.0):
+		_fail("corredor de passe bloqueado foi classificado como livre")
+		return
+	lane_test_player.position = Vector2(200.0, 150.0)
+	if not game._pass_lane_clear(Vector2(100.0, 100.0), Vector2(300.0, 100.0), [lane_test_player], 25.0):
+		_fail("defensor fora do corredor bloqueou passe")
+		return
+	lane_test_player.position = lane_test_original
+	print("SMOKE: avaliacao de corredor de passe confirmada")
 	if game.field_rect.size.x < 1150.0 or game.field_rect.size.y < 625.0:
 		_fail("campo ampliado nao foi aplicado")
 		return
