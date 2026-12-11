@@ -308,11 +308,7 @@ func _update_user_keeper(delta: float) -> void:
 		blue_keeper.velocity = movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35)
 	else:
 		blue_keeper.brake(delta)
-	var switch_back := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
-	if switch_back:
-		keeper_control_mode = false
-		match_message = "CONTROLE: JOGADOR DE LINHA"
-		return
+	# O goleiro permanece controlável enquanto tiver a bola.
 	if blue_keeper_has_ball:
 		var pass_pressed := _key_just_pressed(KEY_J) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_A))
 		var clear_pressed := _key_just_pressed(KEY_I) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_B))
@@ -402,7 +398,7 @@ func _update_user_player(delta: float) -> void:
 	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
 	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
 	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
-	if switch_just_pressed and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
+	if switch_just_pressed and possession_side != 0 and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
