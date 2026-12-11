@@ -108,6 +108,7 @@ var blue_saves := 0
 var red_saves := 0
 var blue_possession_time := 0.0
 var red_possession_time := 0.0
+var match_rng := RandomNumberGenerator.new()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -122,6 +123,7 @@ func _pad_button_just_pressed(pad: int, button: int) -> bool:
 	return frame_just_pressed_buttons.has("%d:%d" % [pad, button])
 
 func _ready() -> void:
+	match_rng.randomize()
 	print("FutRaça iniciado | Godot ", Engine.get_version_info().string,
 		" | Renderizador: ", RenderingServer.get_current_rendering_method(),
 		" | Adaptador: ", RenderingServer.get_video_adapter_name())
@@ -552,7 +554,7 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 		speed *= 1.06
 	var execution_error := clampf((1.0 - execution_quality) * 0.20, 0.0, 0.20)
 	if execution_error > 0.001:
-		direction = direction.rotated(randf_range(-execution_error, execution_error))
+		direction = direction.rotated(match_rng.randf_range(-execution_error, execution_error))
 	if chip:
 		speed *= 0.82
 	_release_ball(direction * speed, 190.0 if chip else 0.0, curve_strength)
@@ -625,7 +627,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var speed := PASS_SPEED * (0.96 + pass_quality * 0.04)
 	var pass_error := clampf((1.0 - pass_quality) * 0.018, 0.0, 0.018)
 	if pass_error > 0.001:
-		direction = direction.rotated(randf_range(-pass_error, pass_error))
+		direction = direction.rotated(match_rng.randf_range(-pass_error, pass_error))
 	match pass_mode:
 		1:
 			speed = THROUGH_PASS_SPEED
@@ -683,7 +685,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 		success_chance -= 0.18
 	if best_distance > reach * 0.78:
 		success_chance -= 0.12
-	if ball_is_playable and randf() <= clampf(success_chance, 0.22, 0.92):
+	if ball_is_playable and match_rng.randf() <= clampf(success_chance, 0.22, 0.92):
 		blue_tackles += 1
 		_set_possession(0, -1)
 		ball_position = user_player.position + facing * 20.0
@@ -696,12 +698,12 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			foul_chance += 0.16
 		if best_distance > reach * 0.85:
 			foul_chance += 0.05
-		if randf() < clampf(foul_chance, 0.02, 0.42):
+		if match_rng.randf() < clampf(foul_chance, 0.02, 0.42):
 			fouls_blue += 1
 			_issue_card(user_player, false, hard or is_slide)
 			_award_foul(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return
-		if best_distance < reach * 0.82 and randf() < 0.82:
+		if best_distance < reach * 0.82 and match_rng.randf() < 0.82:
 			_set_possession(-1, -1)
 			ball_position = (user_player.position + red_team[best_index].position) * 0.5
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
@@ -932,22 +934,22 @@ func _execute_ai_shot(carrier: PlayerAgentData, goal: Vector2, attacking_right: 
 	if pressure < 48.0:
 		style = "BICO"
 		power = 0.98
-	elif keeper_advanced and distance_to_goal < 300.0 and randf() < 0.55:
+	elif keeper_advanced and distance_to_goal < 300.0 and match_rng.randf() < 0.55:
 		style = "CAVADINHA"
 		power = 0.72
 		lift = 175.0
-	elif distance_to_goal > 245.0 and carrier.curve > 69.0 and randf() < 0.28:
+	elif distance_to_goal > 245.0 and carrier.curve > 69.0 and match_rng.randf() < 0.28:
 		style = "TRIVELA"
 		power = 0.91
 		curve = 95.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
-	elif distance_to_goal < 210.0 and carrier.finishing > 66.0 and randf() < 0.34:
+	elif distance_to_goal < 210.0 and carrier.finishing > 66.0 and match_rng.randf() < 0.34:
 		style = "CHAPA / FATIADA"
 		power = 0.78
 		curve = 70.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
 
 	var quality := carrier.technical_factor(shot_skill)
 	var error_amount := clampf((1.0 - quality) * 0.22, 0.0, 0.22)
-	direction = direction.rotated(randf_range(-error_amount, error_amount))
+	direction = direction.rotated(match_rng.randf_range(-error_amount, error_amount))
 	var shot_speed := KICK_SPEED * power * (0.76 + carrier.technical_factor(carrier.shot_power) * 0.24)
 	if attacking_blue:
 		blue_shots += 1
@@ -973,7 +975,7 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 		pass_mode = 3 # Lançamento por cima.
 	elif forward_gain > 78.0 and distance > 100.0:
 		pass_mode = 1 # Passe em profundidade.
-	elif carrier.curve > 80.0 and randf() < 0.14:
+	elif carrier.curve > 80.0 and match_rng.randf() < 0.14:
 		pass_mode = 4 # Passe de efeito.
 
 	var target := receiver_position
@@ -1006,7 +1008,7 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 		attribute = (carrier.curve + carrier.vision + carrier.short_passing) / 3.0
 	var quality := carrier.technical_factor(attribute)
 	var error_amount := clampf((1.0 - quality) * 0.15, 0.0, 0.15)
-	direction = direction.rotated(randf_range(-error_amount, error_amount))
+	direction = direction.rotated(match_rng.randf_range(-error_amount, error_amount))
 	var speed := PASS_SPEED * quality
 	var lift := 0.0
 	var curve := 0.0
@@ -1195,7 +1197,7 @@ func _keeper_catch_probability(keeper: PlayerAgentData) -> float:
 func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 	last_touch_team = 0 if is_blue else 1
 	var catch_chance := _keeper_catch_probability(keeper)
-	if randf() <= catch_chance:
+	if match_rng.randf() <= catch_chance:
 		penalty_mode = false
 		penalty_team = -1
 		penalty_shot_taken = false
@@ -1364,13 +1366,13 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 	var ball_access := defender.position.distance_to(ball_position) < 46.0
 	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
-	if ball_access and randf() < foul_chance:
+	if ball_access and match_rng.randf() < foul_chance:
 		fouls_red += 1
 		_issue_card(defender, true, false)
 		_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
 		return
 	var tackle_chance := 0.58 + (defensive_skill - ball_protection) / 230.0
-	if ball_access and randf() < clampf(tackle_chance, 0.18, 0.72):
+	if ball_access and match_rng.randf() < clampf(tackle_chance, 0.18, 0.72):
 		red_tackles += 1
 		_set_possession(2, defender_index)
 		match_message = "ADVERSARIO DESARMA!"
@@ -1400,13 +1402,13 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 	var ball_access := defender.position.distance_to(ball_position) < 46.0
 	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
-	if ball_access and randf() < foul_chance:
+	if ball_access and match_rng.randf() < foul_chance:
 		fouls_blue += 1
 		_issue_card(defender, false, false)
 		_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 		return true
 	var tackle_chance := 0.58 + (defensive_skill - ball_protection) / 230.0
-	if ball_access and randf() < clampf(tackle_chance, 0.18, 0.72):
+	if ball_access and match_rng.randf() < clampf(tackle_chance, 0.18, 0.72):
 		blue_tackles += 1
 		if defender == user_player:
 			_set_possession(0, -1)
@@ -1532,7 +1534,7 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 func _issue_card(player: PlayerAgentData, is_red_team: bool, severe: bool) -> void:
 	if player.sent_off:
 		return
-	var direct_red := severe and randf() < 0.10
+	var direct_red := severe and match_rng.randf() < 0.10
 	if direct_red:
 		player.sent_off = true
 	else:
@@ -1634,7 +1636,7 @@ func _take_penalty(shooter: PlayerAgentData, attack_direction: Vector2, aim_y: f
 	var quality := shooter.technical_factor(shooter.penalties)
 	var aim_error := (1.0 - quality) * 0.48
 	var target_y := field_rect.get_center().y + clampf(aim_y, -0.65, 0.65) * 42.0
-	target_y += randf_range(-aim_error, aim_error) * 42.0
+	target_y += match_rng.randf_range(-aim_error, aim_error) * 42.0
 	var target_x := field_rect.end.x if attack_direction.x > 0.0 else field_rect.position.x
 	var direction := (Vector2(target_x + attack_direction.x * 8.0, target_y) - ball_position).normalized()
 	var power_quality := shooter.technical_factor(shooter.shot_power)
@@ -1668,7 +1670,7 @@ func _execute_ai_penalty() -> void:
 	if not penalty_mode or penalty_shot_taken or penalty_team != 1 or penalty_kicker_index < 0:
 		return
 	var shooter: PlayerAgentData = red_team[penalty_kicker_index]
-	var aim := -0.48 if shooter.penalties > 78.0 and randf() < 0.5 else 0.48
+	var aim := -0.48 if shooter.penalties > 78.0 and match_rng.randf() < 0.5 else 0.48
 	_take_penalty(shooter, _red_attack_direction(), aim, 1)
 
 func _award_free_kick(restart_team: int, foul_position: Vector2, message: String) -> void:
