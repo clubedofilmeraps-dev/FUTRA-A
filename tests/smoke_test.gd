@@ -82,6 +82,11 @@ func _run_smoke_test() -> void:
 		_fail("tiro livre indireto do impedimento nao concedido corretamente")
 		return
 	print("SMOKE: impedimento bilateral e tiro livre indireto confirmados")
+	game._award_free_kick(0, Vector2(600.0, 320.0), "TESTE DE TIRO LIVRE")
+	if game.free_kicks != 1 or (game.possession_side != 0 and game.possession_side != 1):
+		_fail("tiro livre nao foi concedido a equipe correta")
+		return
+	print("SMOKE: concessao de tiro livre confirmada")
 	game._set_possession(0, -1)
 	game._pass_to_teammate(0)
 	if game.possession_side != -1 or game.ball_velocity.length() <= 0.0:
