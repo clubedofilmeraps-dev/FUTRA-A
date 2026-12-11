@@ -1,0 +1,41 @@
+name: FutRaça test build
+
+on:
+  push:
+    branches:
+      - "rebuild/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Build browser game
+        run: npm run build
+      - name: Run engine test suite
+        run: npm test
+      - name: Verify playable 11v11 setup
+        run: node tests/futraca_smoke.js
+      - name: Package Windows test folder
+        run: |
+          zip -r FutRaca-Test.zip index.html html build assets presets kernel app.js package.json README.md LICENSE INICIAR-FUTRACA.bat
+      - name: Upload test version
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutRaca-Test
+          path: FutRaca-Test.zip
+          retention-days: 14

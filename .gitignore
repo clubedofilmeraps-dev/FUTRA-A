@@ -1,8 +1,5 @@
-.godot/
-.import/
-.export/
-export/
-*.tmp
-*.bak
-.DS_Store
-Thumbs.db
+node_modules/
+simulations/
+nbproject/
+tests/scratch/
+package-lock.json
