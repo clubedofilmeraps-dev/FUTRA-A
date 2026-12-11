@@ -25,11 +25,11 @@ Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como refer
 | Conter | J | A |
 | Desarme em pé | I | B |
 | Carrinho | K | X |
-| Trocar jogador / assumir goleiro | Tab | RB (botão superior direito) |
+| Trocar jogador (defesa) | Tab ou LB | LB (botão superior esquerdo) |
 | Pausar/retomar | P | Start |
 | Reiniciar partida | R | — |
 
-Os comandos de passe/chute e defesa mudam conforme a equipe está com ou sem a bola. RB troca o atleta controlado; se o goleiro for o jogador azul mais próximo da jogada, RB permite assumir o controle dele. Com o goleiro, use o analógico esquerdo para se movimentar, A para tocar curto e B para afastar/ligar a bola. TAB retorna ao jogador de linha. O campo e as balizas foram ampliados, e o domínio da bola agora considera controle, equilíbrio e velocidade de chegada.
+Os comandos de passe/chute e defesa mudam conforme a equipe está com ou sem a bola. LB troca manualmente o jogador quando sua equipe está defendendo; TAB também funciona no teclado. Quando um companheiro azul domina a bola, o controle passa automaticamente para ele. Quando o adversário domina, o controle passa automaticamente para o defensor azul de linha mais próximo. O goleiro azul só fica controlável enquanto segura a bola (inclusive em tiro de meta): analógico esquerdo para movimentar, A para passe e B para afastar. Ao repor a bola, o controle volta automaticamente ao jogador de linha. A IA dos goleiros lê a trajetória provável dos chutes, ajusta a posição para cobrir o ângulo e avança conforme a profundidade da jogada. Os companheiros abrem linhas de passe, dão opções de apoio e compactam o bloco sem a bola.
 
 ## Baixar para Windows
 
