@@ -1133,7 +1133,7 @@ func _resolve_ball_reception() -> void:
 		ball_velocity *= touch_factor
 		ball_position = best_player.position + (ball_position - best_player.position).normalized() * (PLAYER_RADIUS + BALL_RADIUS + 1.0)
 		return
-	if best_distance <= control_radius + 5.0:
+	if best_distance < INF:
 		_set_possession(best_side, best_index)
 		if best_side == 0:
 			facing = ball_velocity.normalized() if ball_speed > 15.0 else facing
