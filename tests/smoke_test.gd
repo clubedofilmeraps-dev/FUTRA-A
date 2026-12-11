@@ -163,6 +163,21 @@ func _run_smoke_test() -> void:
 		return
 	game._restart_match()
 	print("SMOKE: penaltis azul/vermelho e defesa de penalti do goleiro confirmados")
+	game._issue_card(game.user_player, false, false)
+	if game.user_player.yellow_cards != 1 or game.yellow_cards_blue != 1 or game.user_player.sent_off:
+		_fail("primeiro cartao amarelo nao foi registrado corretamente")
+		return
+	game._issue_card(game.user_player, false, false)
+	if not game.user_player.sent_off or game.red_cards_blue != 1:
+		_fail("segundo amarelo nao expulsou o jogador")
+		return
+	var dismissed_position: Vector2 = game.user_player.position
+	game._update_teammates(1.0 / 30.0)
+	if game.user_player.position != dismissed_position:
+		_fail("jogador expulso voltou a participar da partida")
+		return
+	game._restart_match()
+	print("SMOKE: cartoes amarelos, segundo amarelo e expulsao confirmados")
 	game.possession_side = 1
 	game.possession_index = 0
 	game.blue_team[0].position = Vector2(700.0, 300.0)
