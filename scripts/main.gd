@@ -1190,12 +1190,12 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(field_rect.position.x - 12.0, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	draw_rect(Rect2(Vector2(field_rect.end.x, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
 	for teammate in blue_team:
-		_draw_player(teammate.position, BLUE, false, teammate.shirt_number)
+		_draw_player(teammate.position, BLUE, false, teammate.shirt_number, teammate.velocity)
 	for opponent in red_team:
-		_draw_player(opponent.position, RED, false, opponent.shirt_number)
-	_draw_player(blue_keeper.position, Color("#7bdff2"), false, blue_keeper.shirt_number)
-	_draw_player(red_keeper.position, Color("#ffd166"), false, red_keeper.shirt_number)
-	_draw_player(user_player.position, BLUE, true, user_player.shirt_number)
+		_draw_player(opponent.position, RED, false, opponent.shirt_number, opponent.velocity)
+	_draw_player(blue_keeper.position, Color("#7bdff2"), false, blue_keeper.shirt_number, blue_keeper.velocity)
+	_draw_player(red_keeper.position, Color("#ffd166"), false, red_keeper.shirt_number, red_keeper.velocity)
+	_draw_player(user_player.position, BLUE, true, user_player.shirt_number, user_player.velocity)
 	var shadow_radius := BALL_RADIUS + 2.0 + clampf(ball_height * 0.004, 0.0, 4.0)
 	var shadow_alpha := clampf(0.34 - ball_height * 0.0012, 0.08, 0.34)
 	draw_circle(ball_position + Vector2(1.0, 4.0), shadow_radius, Color(0.04, 0.07, 0.05, shadow_alpha))
@@ -1236,15 +1236,22 @@ func _draw() -> void:
 				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "P / START para continuar", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
 				draw_string(font, panel_rect.position + Vector2(28.0, 106.0), "R para reiniciar a partida", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
 
-func _draw_player(position: Vector2, color: Color, is_user: bool = false, shirt_number: int = 0) -> void:
-	# Atletas em formas vetoriais: sem spritesheets ou texturas pesadas.
+func _draw_player(position: Vector2, color: Color, is_user: bool = false, shirt_number: int = 0, velocity: Vector2 = Vector2.ZERO) -> void:
+	# Atletas vetoriais animados pela velocidade: sem spritesheets ou texturas pesadas.
+	var heading := velocity.normalized() if velocity.length_squared() > 64.0 else (facing if is_user else Vector2.DOWN)
+	var side := heading.orthogonal()
+	var stride_strength := clampf(velocity.length() / 190.0, 0.0, 1.0)
+	var stride := sin(float(Time.get_ticks_msec()) * 0.016) * 3.0 * stride_strength
 	draw_circle(position + Vector2(0.0, 4.0), PLAYER_RADIUS + 1.0, Color(0.02, 0.04, 0.05, 0.34))
 	if is_user:
 		draw_circle(position, PLAYER_RADIUS + 4.0, Color("#f6f7e8"))
 	draw_circle(position, PLAYER_RADIUS + 1.5, Color("#15231d"))
 	draw_circle(position, PLAYER_RADIUS, color)
 	draw_arc(position, PLAYER_RADIUS - 1.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.34), 1.2)
-	draw_circle(position + Vector2(-4.0, -5.0), 3.0, Color(1.0, 1.0, 1.0, 0.16))
+	# Cabeça e dois pés acompanham a orientação e a passada do atleta.
+	draw_circle(position - heading * 5.5, 3.8, Color("#f0c6a4"))
+	draw_line(position + heading * 3.0 - side * 5.0, position + heading * (8.0 + stride) - side * 5.0, Color("#17211d"), 3.0)
+	draw_line(position + heading * 3.0 + side * 5.0, position + heading * (8.0 - stride) + side * 5.0, Color("#17211d"), 3.0)
 	var font := ThemeDB.fallback_font
 	if font and shirt_number > 0:
 		draw_string(font, Vector2(position.x - 12.0, position.y + 4.0), str(shirt_number), HORIZONTAL_ALIGNMENT_CENTER, 24.0, 10, Color("#f8f8f2"))
