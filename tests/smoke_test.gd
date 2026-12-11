@@ -39,6 +39,9 @@ func _run_smoke_test() -> void:
 		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
 	print("SMOKE: 22 atletas confirmados")
+	if game.possession_side != 0 or game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
+		_fail("pontape inicial azul nao foi configurado no centro")
+		return
 	var field := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
 	var throw_decision := MatchRules.restart_decision("touchline", 0)
 	var left_goal_decision := MatchRules.restart_decision("left_goal_line", 0)
@@ -142,10 +145,13 @@ func _run_smoke_test() -> void:
 	if game.blue_score != 1:
 		_fail("gol valido nao atualizou placar")
 		return
-	if game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
-		_fail("bola nao reiniciou no centro apos gol")
+	if game.ball_position.distance_to(game.field_rect.get_center()) > 0.1 or game.possession_side != 2:
+		_fail("gol nao reiniciou com pontape inicial da equipe que sofreu")
 		return
-	print("SMOKE: gol e reposicao confirmados")
+	if game.red_team[0].position.distance_to(game.field_rect.get_center()) > 23.0:
+		_fail("jogador do pontape inicial nao foi posicionado no centro")
+		return
+	print("SMOKE: gol e pontape inicial adversario confirmados")
 	print("SMOKE: simulando partida completa")
 	for frame in range(5401):
 		game._process(1.0 / 30.0)
