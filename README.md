@@ -4,7 +4,7 @@ Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 
 
 ## Estado do protótipo
 
-O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações, desarmes, carrinhos, goleiros, placar, cronômetro, pausa e reinício. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
+O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes e defesas). O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
 
 Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais. O goleiro possui também `gk_penalty_saving`, atributo específico para defender cobranças de pênalti, separado de `penalties`, que representa a capacidade de bater a cobrança.
 
@@ -47,8 +47,8 @@ Cada compilação bem-sucedida do GitHub Actions publica um artefato chamado `Fu
 - As animações e os visuais ainda são formas 2D simples.
 - A IA tática ainda é básica; o foco atual é validar o ciclo de jogo e os controles.
 - Não há elenco licenciado nem banco de dados real de jogadores.
-- A compatibilidade e o desempenho precisam ser testados em máquinas reais, especialmente no hardware-alvo de baixo desempenho. A validação automática confirma carregamento/exportação, não substitui teste em GPU física. Se o jogo falhar ao abrir, não insista em executar repetidamente; registre se o Windows continua ligado e, se possível, envie o erro do console.
+- A compatibilidade e o desempenho precisam ser testados em máquinas reais, especialmente no hardware-alvo de baixo desempenho. A validação automática compila os scripts, carrega a cena, verifica os 22 atletas, passes, finalizações com efeito, placar e reinício, e exige o teste básico antes da exportação Windows. Isso não substitui teste em GPU física. Se o jogo falhar ao abrir, não insista em executar repetidamente; registre se o Windows continua ligado e, se possível, envie o erro do console.
 
 ## Próximo marco
 
-Validar a partida 11x11 com testes reais, corrigir problemas de controle/física/IA e só então aprofundar táticas e carreira de jogador.
+Concluir a validação prática da partida 11x11, ampliar regras de jogo e controles, depois aprofundar IA/táticas e iniciar carreira de jogador.
