@@ -153,11 +153,8 @@ func _run_smoke_test() -> void:
 	game.blue_score = 2
 	game.red_score = 1
 	game._restart_match()
-	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0 or game.blue_attacks_right or game.halftime_done:
+	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0 or not game.blue_attacks_right or game.halftime_done:
 		_fail("reinicio nao restaurou primeiro tempo e lado inicial")
-		return
-	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0:
-		_fail("reinicio nao zerou placar e cronometro")
 		return
 	print("SMOKE: reinicio confirmado")
 	var keeper_reach_before: float = game._keeper_save_reach(game.red_keeper)
