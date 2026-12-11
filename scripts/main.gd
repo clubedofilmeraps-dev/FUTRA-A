@@ -814,7 +814,7 @@ func _teammate_make_decision(index: int) -> void:
 	var goal := Vector2(field_rect.end.x + 18.0 if blue_attacks_right else field_rect.position.x - 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := _nearest_opponent_distance(carrier.position)
-	if distance_to_goal < 340.0 and pressure > 42.0:
+	if distance_to_goal < 340.0 and pressure > 42.0 and _pass_lane_clear(carrier.position, goal, red_team, 20.0):
 		_execute_ai_shot(carrier, goal, blue_attacks_right)
 		return
 	var target_index := -1
@@ -850,7 +850,10 @@ func _opponent_make_decision(index: int) -> void:
 	var goal := Vector2(field_rect.position.x - 18.0 if blue_attacks_right else field_rect.end.x + 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := user_player.position.distance_to(carrier.position)
-	if distance_to_goal < 410.0 or pressure < 58.0:
+	var blue_defenders_for_shot: Array = [user_player]
+	blue_defenders_for_shot.append_array(blue_team)
+	var shot_lane_open := _pass_lane_clear(carrier.position, goal, blue_defenders_for_shot, 20.0)
+	if (distance_to_goal < 410.0 or pressure < 58.0) and shot_lane_open:
 		_execute_ai_shot(carrier, goal, not blue_attacks_right)
 		return
 	var target_index := -1
