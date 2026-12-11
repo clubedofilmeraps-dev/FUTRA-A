@@ -64,6 +64,9 @@ var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
 
 func _ready() -> void:
+	print("FutRaça iniciado | Godot ", Engine.get_version_info().string,
+		" | Renderizador: ", RenderingServer.get_current_rendering_method(),
+		" | Adaptador: ", RenderingServer.get_video_adapter_name())
 	user_player.is_controlled = true
 	blue_team = _build_roster(MatchFormations.blue_outfield(), blue_roles, 0, 11)
 	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
@@ -77,6 +80,8 @@ func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int
 	return roster
 
 func _process(delta: float) -> void:
+	# Evita saltos grandes de física após uma queda momentânea de FPS.
+	delta = minf(delta, 0.05)
 	var pads := Input.get_connected_joypads()
 	var start_pressed := not pads.is_empty() and Input.is_joy_button_just_pressed(pads[0], JOY_BUTTON_START)
 	if Input.is_key_just_pressed(KEY_P) or start_pressed:
@@ -472,6 +477,7 @@ func _update_opponents(delta: float) -> void:
 func _teammate_make_decision(index: int) -> void:
 	if index < 0 or index >= blue_team.size() or possession_side != 1:
 		return
+	teammate_decision_timer = 0.0
 	var carrier = blue_team[index]
 	var goal := Vector2(field_rect.end.x + 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
@@ -509,6 +515,7 @@ func _teammate_make_decision(index: int) -> void:
 func _opponent_make_decision(index: int) -> void:
 	if index < 0 or index >= red_team.size() or possession_side != 2:
 		return
+	opponent_decision_timer = 0.0
 	var carrier = red_team[index]
 	var goal := Vector2(field_rect.position.x - 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
@@ -556,11 +563,14 @@ func _update_goalkeepers(delta: float) -> void:
 			ball_position = red_keeper.position + Vector2(-18.0, 0.0)
 		ball_velocity = Vector2.ZERO
 		if keeper_hold_timer >= 1.0:
-			var outlet := Vector2(1.0, -0.18) if blue_keeper_has_ball else Vector2(-1.0, 0.18)
+			# Guardar a equipe antes de limpar a posse; caso contrário, o goleiro
+			# vermelho acabava usando o atributo de reposição do goleiro azul.
+			var blue_distribution := blue_keeper_has_ball
+			var outlet := Vector2(1.0, -0.18) if blue_distribution else Vector2(-1.0, 0.18)
 			var nearest_teammate := Vector2.ZERO
 			var nearest_distance := INF
-			var roster: Array = blue_team if blue_keeper_has_ball else red_team
-			var keeper_position: Vector2 = blue_keeper.position if blue_keeper_has_ball else red_keeper.position
+			var roster: Array = blue_team if blue_distribution else red_team
+			var keeper_position: Vector2 = blue_keeper.position if blue_distribution else red_keeper.position
 			for teammate in roster:
 				var d := keeper_position.distance_to(teammate.position)
 				if d < nearest_distance:
@@ -568,10 +578,10 @@ func _update_goalkeepers(delta: float) -> void:
 					nearest_teammate = teammate.position
 			if nearest_distance < INF:
 				outlet = (nearest_teammate - keeper_position).normalized()
+			var keeper_distribution: float = blue_keeper.gk_kicking if blue_distribution else red_keeper.gk_kicking
 			blue_keeper_has_ball = false
 			red_keeper_has_ball = false
 			keeper_hold_timer = 0.0
-			var keeper_distribution: float = blue_keeper.gk_kicking if not red_keeper_has_ball else red_keeper.gk_kicking
 			_release_ball(outlet * PASS_SPEED * (0.80 + keeper_distribution / 220.0), 45.0)
 			match_message = "GOLEIRO REPÕE A BOLA"
 		return
