@@ -85,6 +85,10 @@ var red_tackles := 0
 var fouls_blue := 0
 var fouls_red := 0
 var free_kicks := 0
+var yellow_cards_blue := 0
+var yellow_cards_red := 0
+var red_cards_blue := 0
+var red_cards_red := 0
 var penalties_awarded_blue := 0
 var penalties_awarded_red := 0
 var penalty_mode := false
@@ -242,6 +246,10 @@ func _restart_match() -> void:
 	fouls_blue = 0
 	fouls_red = 0
 	free_kicks = 0
+	yellow_cards_blue = 0
+	yellow_cards_red = 0
+	red_cards_blue = 0
+	red_cards_red = 0
 	penalties_awarded_blue = 0
 	penalties_awarded_red = 0
 	penalty_mode = false
@@ -538,6 +546,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			foul_chance += 0.05
 		if randf() < clampf(foul_chance, 0.02, 0.42):
 			fouls_blue += 1
+			_issue_card(user_player, false, hard or is_slide)
 			_award_foul(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return
 		if best_distance < reach * 0.72 and randf() < 0.72:
@@ -553,6 +562,8 @@ func _update_teammates(delta: float) -> void:
 	var nearest := INF
 	if possession_side == -1 or possession_side == 2:
 		for i in range(blue_team.size()):
+			if blue_team[i].sent_off:
+				continue
 			var d := blue_team[i].position.distance_to(ball_position)
 			if d < nearest:
 				nearest = d
@@ -563,11 +574,15 @@ func _update_teammates(delta: float) -> void:
 		blue_chaser = -1
 		nearest = INF
 		for i in range(blue_team.size()):
+			if blue_team[i].sent_off:
+				continue
 			var press_distance := blue_team[i].position.distance_to(press_target)
 			if press_distance < nearest:
 				nearest = press_distance
 				blue_chaser = i
 	for i in range(blue_team.size()):
+		if blue_team[i].sent_off:
+			continue
 		var target: Vector2 = bases[i] if blue_attacks_right else _mirror_field_position(bases[i])
 		if possession_side == 1 and possession_index == i:
 			var blue_goal_x := field_rect.end.x - 90.0 if blue_attacks_right else field_rect.position.x + 90.0
@@ -607,6 +622,8 @@ func _update_opponents(delta: float) -> void:
 	var nearest_index := 0
 	var nearest_distance := INF
 	for i in range(red_team.size()):
+		if red_team[i].sent_off:
+			continue
 		var distance := red_team[i].position.distance_to(ball_position)
 		if distance < nearest_distance:
 			nearest_distance = distance
@@ -614,6 +631,8 @@ func _update_opponents(delta: float) -> void:
 	if possession_side == 2 and possession_index >= 0:
 		nearest_index = possession_index
 	for i in range(red_team.size()):
+		if red_team[i].sent_off:
+			continue
 		var target: Vector2 = red_bases[i] if blue_attacks_right else _mirror_field_position(red_bases[i])
 		if possession_side == 2 and possession_index == i:
 			var red_goal_x := field_rect.position.x + 90.0 if blue_attacks_right else field_rect.end.x - 90.0
@@ -1027,6 +1046,7 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
 		if randf() < foul_chance:
 			fouls_red += 1
+			_issue_card(defender, true, false)
 			_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
 			return
 		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
@@ -1047,6 +1067,7 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
 		if randf() < foul_chance:
 			fouls_blue += 1
+			_issue_card(defender, false, false)
 			_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return true
 		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
@@ -1144,6 +1165,33 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	var defending_team := 1 if attacking_blue else 0
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
 	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
+
+func _issue_card(player: PlayerAgentData, is_red_team: bool, severe: bool) -> void:
+	if player.sent_off:
+		return
+	var direct_red := severe and randf() < 0.10
+	if direct_red:
+		player.sent_off = true
+	else:
+		player.yellow_cards += 1
+		if player.yellow_cards >= 2:
+			player.sent_off = true
+	if player.sent_off:
+		if is_red_team:
+			red_cards_red += 1
+		else:
+			red_cards_blue += 1
+		match_message = "CARTAO VERMELHO! JOGADOR EXPULSO"
+		player.stop()
+		player.position = Vector2(-100.0, -100.0)
+		if possession_side == (2 if is_red_team else (0 if player == user_player else 1)):
+			_set_possession(-1, -1)
+	else:
+		if is_red_team:
+			yellow_cards_red += 1
+		else:
+			yellow_cards_blue += 1
+		match_message = "CARTAO AMARELO!"
 
 func _award_foul(restart_team: int, foul_position: Vector2, message: String, attacking_right: bool) -> void:
 	if MatchRules.is_penalty_area(foul_position, attacking_right, field_rect):
@@ -1461,7 +1509,7 @@ func _draw() -> void:
 		var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 		var red_percent := 100 - blue_percent
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
-		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d-%d | DEFESAS %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
+		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d-%d | DEFESAS %d-%d | CARTOES A %d-%d V %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, yellow_cards_blue, yellow_cards_red, red_cards_blue, red_cards_red], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/R3 trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
