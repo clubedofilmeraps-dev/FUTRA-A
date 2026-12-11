@@ -13,20 +13,20 @@ const LINE := Color("#e8f2e9")
 const BLUE := Color("#2d8cff")
 const RED := Color("#ef5350")
 const BALL_COLOR := Color("#ffffff")
-const PLAYER_SPEED := 250.0
-const AI_SPEED := 155.0
-const KEEPER_SPEED := 115.0
-const BALL_FRICTION := 185.0
-const KICK_SPEED := 470.0
-const PASS_SPEED := 330.0
-const THROUGH_PASS_SPEED := 405.0
-const DRIVEN_PASS_SPEED := 500.0
+const PLAYER_SPEED := 350.0
+const AI_SPEED := 245.0
+const KEEPER_SPEED := 175.0
+const BALL_FRICTION := 225.0
+const KICK_SPEED := 650.0
+const PASS_SPEED := 455.0
+const THROUGH_PASS_SPEED := 560.0
+const DRIVEN_PASS_SPEED := 680.0
 const PLAYER_RADIUS := 15.0
 const BALL_RADIUS := 7.0
 const GOAL_HALF_WIDTH := 58.0
 const MATCH_LENGTH := 180.0
 
-var field_rect := Rect2(Vector2(60.0, 45.0), Vector2(1160.0, 630.0))
+var field_rect := Rect2(Vector2(30.0, 30.0), Vector2(1220.0, 660.0))
 var user_player: PlayerAgentData = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
 var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
@@ -37,6 +37,7 @@ var facing := Vector2.RIGHT
 var blue_score := 0
 var red_score := 0
 var match_time := 0.0
+var match_clock_running := false
 var match_finished := false
 var match_paused := false
 var blue_team: Array[PlayerAgentData] = []
@@ -179,14 +180,15 @@ func _process(delta: float) -> void:
 				_update_ball(delta)
 				_check_goal()
 		else:
-			match_time += delta
-			if not halftime_done and match_time >= MATCH_LENGTH * 0.5:
+			if match_clock_running:
+				match_time += delta
+			if match_clock_running and not halftime_done and match_time >= MATCH_LENGTH * 0.5:
 				_begin_second_half()
 			if possession_side == 0 or possession_side == 1:
 				blue_possession_time += delta
 			elif possession_side == 2:
 				red_possession_time += delta
-			if match_time >= MATCH_LENGTH:
+			if match_clock_running and match_time >= MATCH_LENGTH:
 				match_finished = true
 				match_message = "FIM DE JOGO | " + _match_summary()
 			else:
@@ -219,6 +221,7 @@ func _restart_match() -> void:
 	blue_score = 0
 	red_score = 0
 	match_time = 0.0
+	match_clock_running = false
 	match_finished = false
 	match_paused = false
 	user_player = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
@@ -326,6 +329,7 @@ func _update_user_keeper(delta: float) -> void:
 			last_touch_team = 0
 			blue_keeper_has_ball = false
 			keeper_control_mode = false
+			user_player.is_controlled = true
 			keeper_hold_timer = 0.0
 			ball_position = blue_keeper.position + direction * 18.0
 			ball_velocity = direction * (DRIVEN_PASS_SPEED if clear_pressed else PASS_SPEED)
@@ -395,7 +399,8 @@ func _update_user_player(delta: float) -> void:
 	is_containing = a_pressed and possession_side != 0
 	second_defender_press = rb and a_pressed and possession_side != 0
 	var blue_goal_line := field_rect.position.x if blue_attacks_right else field_rect.end.x
-	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
+	var ball_in_blue_box := absf(ball_position.x - blue_goal_line) < 190.0 and absf(ball_position.y - field_rect.get_center().y) < 145.0
+	keeper_rushing = y_pressed and possession_side != 0 and ball_in_blue_box
 	# LB troca o jogador na defesa; combinado com passe/chute continua funcionando como modificador.
 	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
 	if switch_just_pressed and possession_side != 0 and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
@@ -504,14 +509,14 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			continue
 		var offset: Vector2 = receiver.position - user_player.position
 		var distance := offset.length()
-		if distance < 48.0 or distance > 560.0:
+		if distance < 52.0 or distance > 700.0:
 			continue
 		var direction := offset / maxf(distance, 0.001)
 		var alignment := facing.normalized().dot(direction)
 		var forward := offset.dot(attack_direction)
 		var lane_space := _nearest_opponent_distance(receiver.position)
 		var score := alignment * 125.0
-		score -= absf(distance - (245.0 if pass_mode in [1, 3, 5] else 155.0)) * 0.22
+		score -= absf(distance - (285.0 if pass_mode in [1, 3, 5] else 185.0)) * 0.16
 		score += clampf(forward, -180.0, 260.0) * (0.24 if pass_mode in [1, 3, 5] else 0.10)
 		score += clampf(lane_space, 0.0, 150.0) * 0.22
 		if pass_mode in [1, 3, 5] and forward <= 12.0:
@@ -544,7 +549,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			return
 		offside_exempt_team = -1
 		if pass_mode in [1, 3, 5]:
-			target = _clamp_player(receiver_position + receiver.velocity * 0.18)
+			target = _clamp_player(receiver_position + receiver.velocity * 0.24)
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing.normalized()
@@ -556,7 +561,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			pass_attribute = (user_player.curve + user_player.vision + user_player.short_passing) / 3.0
 	var pass_quality: float = user_player.technical_factor(pass_attribute)
 	var speed := PASS_SPEED * (0.96 + pass_quality * 0.04)
-	var pass_error := clampf((1.0 - pass_quality) * 0.035, 0.0, 0.035)
+	var pass_error := clampf((1.0 - pass_quality) * 0.018, 0.0, 0.018)
 	if pass_error > 0.001:
 		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
@@ -588,7 +593,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 		match_message = "CARRINHO FORTE!" if hard else "CARRINHO!"
 	else:
 		match_message = "DESARME FORTE!" if hard else "DESARME!"
-	var reach := (72.0 if hard else 60.0) if is_slide else (52.0 if hard else 43.0)
+	var reach := (86.0 if hard else 72.0) if is_slide else (66.0 if hard else 56.0)
 	var best_index := -1
 	var best_distance := INF
 	for i in range(red_team.size()):
@@ -602,7 +607,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	var ball_is_playable := red_team[best_index].position.distance_to(ball_position) < (48.0 if is_slide else 34.0)
 	var toward_opponent := (red_team[best_index].position - user_player.position).normalized()
 	var timing_alignment := facing.dot(toward_opponent)
-	var success_chance := 0.12 + (0.18 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.12 if timing_alignment > 0.45 else 0.0) + (0.10 if is_slide else 0.0)
+	var success_chance := 0.28 + (0.24 if carrier_is_target else 0.0) + (0.22 if ball_is_playable else 0.0) + (0.14 if timing_alignment > 0.45 else 0.0) + (0.08 if is_slide else 0.0)
 	var tackle_skill: float = user_player.sliding_tackle if is_slide else user_player.standing_tackle
 	var defensive_reading: float = (user_player.defensive_awareness + user_player.interceptions) * 0.5
 	success_chance += user_player.technical_factor(tackle_skill) * 0.14
@@ -615,7 +620,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 		success_chance -= 0.18
 	if best_distance > reach * 0.78:
 		success_chance -= 0.12
-	if ball_is_playable and randf() <= clampf(success_chance, 0.08, 0.88):
+	if ball_is_playable and randf() <= clampf(success_chance, 0.22, 0.92):
 		blue_tackles += 1
 		_set_possession(0, -1)
 		ball_position = user_player.position + facing * 20.0
@@ -633,7 +638,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			_issue_card(user_player, false, hard or is_slide)
 			_award_foul(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return
-		if best_distance < reach * 0.72 and randf() < 0.72:
+		if best_distance < reach * 0.82 and randf() < 0.82:
 			_set_possession(-1, -1)
 			ball_position = (user_player.position + red_team[best_index].position) * 0.5
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
@@ -1031,8 +1036,12 @@ func _update_goalkeepers(delta: float) -> void:
 	var red_direction := _red_attack_direction()
 	var blue_goal_x := field_rect.position.x if blue_attacks_right else field_rect.end.x
 	var red_goal_x := field_rect.end.x if blue_attacks_right else field_rect.position.x
-	var blue_step_out := clampf((520.0 - absf(ball_position.x - blue_goal_x)) * 0.18, 0.0, 82.0)
-	var red_step_out := clampf((520.0 - absf(ball_position.x - red_goal_x)) * 0.18, 0.0, 82.0)
+	var blue_box_distance := absf(ball_position.x - blue_goal_x)
+	var red_box_distance := absf(ball_position.x - red_goal_x)
+	var ball_near_blue_box := blue_box_distance < 190.0 and absf(ball_position.y - center_y) < 145.0
+	var ball_near_red_box := red_box_distance < 190.0 and absf(ball_position.y - center_y) < 145.0
+	var blue_step_out := clampf((190.0 - blue_box_distance) * 0.18, 0.0, 32.0) if ball_near_blue_box and possession_side in [-1, 2] else 0.0
+	var red_step_out := clampf((190.0 - red_box_distance) * 0.18, 0.0, 32.0) if ball_near_red_box and possession_side in [-1, 0, 1] else 0.0
 	var blue_target_x := blue_goal_x + blue_direction.x * (22.0 + blue_step_out)
 	var red_target_x := red_goal_x + red_direction.x * (22.0 + red_step_out)
 	var keeper_speed_blue := blue_keeper.effective_speed((KEEPER_SPEED + 32.0) * (0.82 + blue_keeper.gk_reflexes / 300.0))
@@ -1040,9 +1049,12 @@ func _update_goalkeepers(delta: float) -> void:
 	if not keeper_control_mode:
 		blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
 		blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
-	if keeper_rushing and not keeper_control_mode:
-		var rush_target := ball_position + blue_direction * 24.0
-		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
+	if keeper_rushing and not keeper_control_mode and ball_near_blue_box:
+		var rush_target := ball_position + blue_direction * 18.0
+		var safe_x := blue_goal_x + blue_direction.x * 105.0
+		rush_target.x = clampf(rush_target.x, minf(blue_goal_x, safe_x), maxf(blue_goal_x, safe_x))
+		rush_target.y = clampf(rush_target.y, center_y - 135.0, center_y + 135.0)
+		blue_keeper.position = blue_keeper.position.move_toward(rush_target, blue_keeper.effective_speed(KEEPER_SPEED * 1.45) * delta)
 	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, keeper_speed_red * delta)
 	red_keeper.position.x = move_toward(red_keeper.position.x, red_target_x, keeper_speed_red * delta * 0.65)
 	var blue_goal_side_approach := (blue_attacks_right and ball_velocity.x < 0.0) or (not blue_attacks_right and ball_velocity.x > 0.0)
@@ -1097,6 +1109,7 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 			red_keeper_has_ball = false
 			keeper_control_mode = true
 			user_player.is_controlled = false
+			user_player.stop()
 		else:
 			red_keeper_has_ball = true
 			blue_keeper_has_ball = false
@@ -1161,9 +1174,9 @@ func _resolve_ball_reception() -> void:
 	var best_player: PlayerAgentData = null
 	var best_side := -1
 	var best_index := -1
-	var control_radius := 24.0
+	var control_radius := 30.0
 	var user_distance := user_player.position.distance_to(ball_position)
-	if user_distance < control_radius + user_player.ball_control * 0.10 and user_distance < best_distance:
+	if user_distance < control_radius + user_player.ball_control * 0.13 and user_distance < best_distance:
 		best_distance = user_distance
 		best_player = user_player
 		best_side = 0
@@ -1173,7 +1186,7 @@ func _resolve_ball_reception() -> void:
 		if player.sent_off:
 			continue
 		var distance := player.position.distance_to(ball_position)
-		var reach := control_radius + player.ball_control * 0.10
+		var reach := control_radius + player.ball_control * 0.13
 		if distance < reach and distance < best_distance:
 			best_distance = distance
 			best_player = player
@@ -1298,6 +1311,7 @@ func _handle_out_of_play(out_type: String) -> void:
 	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
 
 func _give_restart_possession(restart_team: int, restart_position: Vector2, restart_kind: String = "") -> void:
+	match_clock_running = false
 	if restart_kind == "GOAL_KICK":
 		var defending_left := restart_position.x < field_rect.get_center().x
 		if restart_team == 0:
@@ -1434,6 +1448,8 @@ func _setup_penalty(team: int) -> void:
 	penalty_team = team
 	blue_keeper_has_ball = false
 	red_keeper_has_ball = false
+	keeper_control_mode = false
+	user_player.is_controlled = true
 	keeper_hold_timer = 0.0
 	opponent_decision_timer = 0.0
 	teammate_decision_timer = 0.0
@@ -1578,6 +1594,7 @@ func _setup_kickoff(kickoff_team: int) -> void:
 	tackle_cooldown = 0.0
 	slide_timer = 0.0
 	facing = blue_direction
+	match_clock_running = false
 	offside_exempt_team = -1
 	blue_carrier_facing = blue_direction
 	red_carrier_facing = red_direction
@@ -1624,6 +1641,7 @@ func _release_ball(velocity: Vector2, lift: float = 0.0, curve: float = 0.0) -> 
 	elif possession_side == 2:
 		last_touch_team = 1
 	ball_curve = curve
+	match_clock_running = true
 	possession_side = -1
 	possession_index = -1
 	ball_velocity = velocity
