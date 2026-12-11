@@ -95,6 +95,32 @@ func _run_smoke_test() -> void:
 		_fail("passe do usuario foi perdido ou executado mais de uma vez (passes=%d)" % game.blue_passes)
 		return
 	print("SMOKE: passe do usuario e consumo unico de input confirmados")
+
+	# Integracao: executa dez segundos simulados de uma partida completa,
+	# verificando se os 22 atletas e a bola permanecem em estados validos.
+	seed(12345)
+	game._restart_match()
+	game._pass_to_teammate(0)
+	for tick in range(600):
+		game._simulate_match_tick(1.0 / 60.0)
+		if game.match_finished:
+			break
+	if not is_finite(game.ball_position.x) or not is_finite(game.ball_position.y):
+		_fail("bola entrou em estado numerico invalido durante a simulacao")
+		return
+	var actors: Array = [game.user_player, game.blue_keeper, game.red_keeper]
+	actors.append_array(game.blue_team)
+	actors.append_array(game.red_team)
+	for actor in actors:
+		if actor.sent_off:
+			continue
+		if not is_finite(actor.position.x) or not is_finite(actor.position.y):
+			_fail("atleta entrou em estado numerico invalido durante a simulacao")
+			return
+		if actor.position.x < game.field_rect.position.x - 0.1 or actor.position.x > game.field_rect.end.x + 0.1 or actor.position.y < game.field_rect.position.y - 0.1 or actor.position.y > game.field_rect.end.y + 0.1:
+			_fail("atleta saiu dos limites do campo durante a simulacao")
+			return
+	print("SMOKE: dez segundos de partida 11x11 sem estados invalidos")
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
 	lane_test_player.position = Vector2(200.0, 100.0)
