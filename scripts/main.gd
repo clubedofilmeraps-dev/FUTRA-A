@@ -916,18 +916,23 @@ func _update_penalty_goalkeeper(delta: float) -> void:
 	if penalty_shot_taken and possession_side == -1 and ball_height < 34.0 and keeper.position.distance_to(ball_position) < _keeper_save_reach(keeper):
 		_keeper_attempt_save(keeper, defending_blue)
 
+func _keeper_penalty_factor(keeper: PlayerAgentData) -> float:
+	return clampf(keeper.penalties / 99.0, 0.0, 1.0) if penalty_mode and penalty_shot_taken else 0.0
+
 func _keeper_save_reach(keeper: PlayerAgentData) -> float:
 	# Reflexos, posicionamento, impulsão e leitura de pênalti ampliam a intervenção.
 	var ability := (keeper.gk_reflexes + keeper.gk_positioning + keeper.gk_diving) / 3.0
-	var penalty_bonus := keeper.penalties * 0.12 if penalty_mode and penalty_shot_taken else 0.0
+	var penalty_bonus := _keeper_penalty_factor(keeper) * 11.88
 	return 20.0 + ability * 0.13 + penalty_bonus
+
+func _keeper_catch_probability(keeper: PlayerAgentData) -> float:
+	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
+	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
+	return clampf(0.25 + handling_factor * 0.34 + reflex_factor * 0.18 + _keeper_penalty_factor(keeper) * 0.18, 0.30, 0.90)
 
 func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 	last_touch_team = 0 if is_blue else 1
-	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
-	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
-	var penalty_factor := keeper.penalties / 99.0 if penalty_mode and penalty_shot_taken else 0.0
-	var catch_chance := clampf(0.25 + handling_factor * 0.34 + reflex_factor * 0.18 + penalty_factor * 0.18, 0.30, 0.90)
+	var catch_chance := _keeper_catch_probability(keeper)
 	if randf() <= catch_chance:
 		penalty_mode = false
 		penalty_team = -1
