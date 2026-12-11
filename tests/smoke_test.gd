@@ -62,7 +62,7 @@ func _run_smoke_test() -> void:
 	game.last_touch_team = 0
 	game.ball_position = Vector2(500.0, 45.0)
 	game._handle_out_of_play("touchline")
-	if game.possession_side != 2 or game.throw_ins != 1:
+	if game.possession_side != 2 or game.throw_ins != 1 or game.offside_exempt_team != 1:
 		_fail("reposicao de lateral nao entregou posse e excecao de impedimento corretamente")
 		return
 	print("SMOKE: laterais, escanteios e tiros de meta confirmados")
