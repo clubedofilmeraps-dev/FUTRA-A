@@ -74,6 +74,27 @@ func _run_smoke_test() -> void:
 		_fail("bola nao reiniciou no centro apos gol")
 		return
 	print("SMOKE: gol e reposicao confirmados")
+	print("SMOKE: simulando partida completa")
+	for frame in range(5400):
+		game._process(1.0 / 30.0)
+	if not game.match_finished or game.match_time < 179.9:
+		_fail("partida nao chegou ao fim apos 180 segundos simulados")
+		return
+	if game.blue_team.size() != 9 or game.red_team.size() != 10:
+		_fail("elencos foram corrompidos durante a partida")
+		return
+	if not game.field_rect.has_point(game.user_player.position):
+		_fail("jogador controlado saiu dos limites do campo")
+		return
+	for athlete in game.blue_team:
+		if not game.field_rect.has_point(athlete.position):
+			_fail("jogador azul saiu dos limites do campo")
+			return
+	for athlete in game.red_team:
+		if not game.field_rect.has_point(athlete.position):
+			_fail("jogador vermelho saiu dos limites do campo")
+			return
+	print("SMOKE: simulacao de 90 minutos acelerados concluida; placar %d x %d" % [game.blue_score, game.red_score])
 	game.queue_free()
 	finished = true
 	print("SMOKE TEST OK")
