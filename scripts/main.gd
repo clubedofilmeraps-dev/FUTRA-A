@@ -251,7 +251,7 @@ func _update_user_player(delta: float) -> void:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
-	if possession_side == -1 and user_player.position.distance_to(ball_position) < 29.0 and ball_velocity.length() < 125.0:
+	if possession_side == -1 and user_player.position.distance_to(ball_position) < 29.0 and ball_velocity.length() < maxf(180.0, user_player.reactions * 2.2):
 		_set_possession(0, -1)
 	if possession_side == 0:
 		ball_position = user_player.position + facing * 22.0
@@ -490,7 +490,7 @@ func _update_teammates(delta: float) -> void:
 		blue_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		blue_team[i].velocity = (blue_team[i].position - previous_position) / maxf(delta, 0.0001)
 		blue_team[i].stamina = minf(blue_team[i].max_stamina, blue_team[i].stamina + 8.0 * delta)
-		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 100.0:
+		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < maxf(180.0, blue_team[i].reactions * 2.2):
 			_set_possession(1, i)
 		if possession_side == 1 and possession_index == i:
 			teammate_decision_timer += delta
