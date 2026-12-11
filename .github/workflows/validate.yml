@@ -9,6 +9,7 @@ on:
 jobs:
   validate:
     name: Validar projeto Godot
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Baixar codigo
