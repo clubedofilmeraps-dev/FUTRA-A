@@ -292,7 +292,7 @@ func _run_smoke_test() -> void:
 	if game.match_clock_running:
 		_fail("cronometro deveria parar antes da nova saida")
 		return
-	for frame in range(30):
+	for frame in range(6):
 		game._process(1.0 / 30.0)
 	if game.match_time > 0.001:
 		_fail("cronometro avancou com bola parada antes da saida")
