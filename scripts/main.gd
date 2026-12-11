@@ -540,7 +540,7 @@ func _teammate_make_decision(index: int) -> void:
 	if index < 0 or index >= blue_team.size() or possession_side != 1:
 		return
 	teammate_decision_timer = 0.0
-	var carrier = blue_team[index]
+	var carrier: PlayerAgentData = blue_team[index]
 	var goal := Vector2(field_rect.end.x + 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := _nearest_opponent_distance(carrier.position)
@@ -580,7 +580,7 @@ func _opponent_make_decision(index: int) -> void:
 	if index < 0 or index >= red_team.size() or possession_side != 2:
 		return
 	opponent_decision_timer = 0.0
-	var carrier = red_team[index]
+	var carrier: PlayerAgentData = red_team[index]
 	var goal := Vector2(field_rect.position.x - 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := user_player.position.distance_to(carrier.position)
