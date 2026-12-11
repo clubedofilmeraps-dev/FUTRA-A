@@ -19,7 +19,7 @@ var strength: float = 70.0
 var passing: float = 70.0
 var shooting: float = 70.0
 var tackling: float = 70.0
-# EA FC-style detailed attributes (1-99); penalties is present for all positions.
+# EA FC-style detailed attributes (1-99); for goalkeepers, penalties means penalty-saving ability.
 var sprint_speed: float = 70.0
 var attacking_positioning: float = 70.0
 var finishing: float = 70.0
@@ -70,7 +70,7 @@ func _init(start_position: Vector2 = Vector2.ZERO, player_role: String = "forwar
 			gk_positioning = 76.0
 			gk_reflexes = 78.0
 			gk_penalty_saving = 74.0
-			penalties = 55.0
+			penalties = 74.0
 			stamina_rating = 62.0
 			acceleration = 58.0
 			passing = 58.0
@@ -227,6 +227,9 @@ func _apply_individual_variation() -> void:
 	standing_tackle = clampf(standing_tackle + technical_delta, 1.0, 99.0)
 	sliding_tackle = clampf(sliding_tackle + technical_delta, 1.0, 99.0)
 	stamina_rating = clampf(stamina_rating + physical_delta, 1.0, 99.0)
+	if role == "goalkeeper":
+		# No goleiro, o atributo Penalties representa defender cobranças, não bater pênaltis.
+		penalties = gk_penalty_saving
 
 func attribute_overall(group: String) -> float:
 	match group:
