@@ -359,14 +359,18 @@ func _run_smoke_test() -> void:
 	if game.blue_team.size() != 9 or game.red_team.size() != 10:
 		_fail("elencos foram corrompidos durante a partida")
 		return
-	if not game.field_rect.has_point(game.user_player.position):
-		_fail("jogador controlado saiu dos limites do campo")
+	if not game.user_player.sent_off and not game.field_rect.has_point(game.user_player.position):
+		_fail("jogador controlado ativo saiu dos limites do campo")
 		return
 	for athlete in game.blue_team:
+		if athlete.sent_off:
+			continue
 		if not game.field_rect.has_point(athlete.position):
 			_fail("jogador azul saiu dos limites do campo")
 			return
 	for athlete in game.red_team:
+		if athlete.sent_off:
+			continue
 		if not game.field_rect.has_point(athlete.position):
 			_fail("jogador vermelho saiu dos limites do campo")
 			return
