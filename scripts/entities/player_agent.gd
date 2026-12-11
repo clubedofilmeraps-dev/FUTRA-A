@@ -1,4 +1,5 @@
 extends RefCounted
+class_name PlayerAgentData
 ## Persistent state for an individual footballer.
 ## The controlled athlete is migrated first; teammate/opponent rosters follow.
 
