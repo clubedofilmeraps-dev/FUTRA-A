@@ -23,21 +23,22 @@ static func classify_out_of_play(
 		return "touchline"
 	return ""
 
-static func restart_decision(out_type: String, last_touch_team: int) -> Dictionary:
-	match out_type:
-		"touchline":
-			var throw_team := 0 if last_touch_team == 1 else 1
-			return {"team": throw_team, "kind": "THROW_IN"}
-		"left_goal_line":
-			# A equipe vermelha defende a baliza esquerda.
-			if last_touch_team == 0:
-				return {"team": 1, "kind": "GOAL_KICK"}
-			return {"team": 0, "kind": "CORNER"}
-		"right_goal_line":
-			# A equipe azul defende a baliza direita.
-			if last_touch_team == 1:
-				return {"team": 0, "kind": "GOAL_KICK"}
-			return {"team": 1, "kind": "CORNER"}
+static func restart_decision(out_type: String, last_touch_team: int, blue_attacks_right: bool = true) -> Dictionary:
+	if out_type == "touchline":
+		var throw_team := 0 if last_touch_team == 1 else 1
+		return {"team": throw_team, "kind": "THROW_IN"}
+
+	# A equipe que defende a linha de fundo depende do lado de ataque de cada tempo.
+	var left_defending_team := 1 if blue_attacks_right else 0
+	var right_defending_team := 0 if blue_attacks_right else 1
+	if out_type == "left_goal_line":
+		if last_touch_team == left_defending_team:
+			return {"team": 1 - left_defending_team, "kind": "CORNER"}
+		return {"team": left_defending_team, "kind": "GOAL_KICK"}
+	if out_type == "right_goal_line":
+		if last_touch_team == right_defending_team:
+			return {"team": 1 - right_defending_team, "kind": "CORNER"}
+		return {"team": right_defending_team, "kind": "GOAL_KICK"}
 	return {"team": 0, "kind": "THROW_IN"}
 
 static func is_offside(
