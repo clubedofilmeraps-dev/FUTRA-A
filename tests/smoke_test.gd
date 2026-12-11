@@ -117,8 +117,9 @@ func _run_smoke_test() -> void:
 		return
 	print("SMOKE: passe alto confirmado")
 	game._set_possession(0, -1)
+	var user_shots_before: int = game.blue_shots
 	game._shoot_ball("TRIVELA", 0.94, true)
-	if absf(game.ball_curve) < 1.0 or game.blue_shots != 1:
+	if absf(game.ball_curve) < 1.0 or game.blue_shots != user_shots_before + 1:
 		_fail("finalizacao de trivela sem efeito ou estatistica")
 		return
 	print("SMOKE: finalizacao com efeito confirmada")
