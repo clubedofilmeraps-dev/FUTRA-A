@@ -50,6 +50,7 @@ func _run_smoke_test() -> void:
 		_fail("tiro de meta teleportou o atacante para a frente")
 		return
 	game._restart_match()
+	game.user_player.position = Vector2(450.0, 250.0)
 	game._set_possession(-1, -1)
 	game.ball_position = game.user_player.position + Vector2(18.0, 0.0)
 	game.ball_velocity = Vector2(120.0, 0.0)
