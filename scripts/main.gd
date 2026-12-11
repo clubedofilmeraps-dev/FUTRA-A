@@ -257,6 +257,7 @@ func _return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 func _restart_match() -> void:
+	simulation_accumulator = 0.0
 	last_touch_team = -1
 	blue_attacks_right = true
 	halftime_done = false
@@ -644,6 +645,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			last_pass_style = "ENFIADA FORTE"
 		_:
 			last_pass_style = "PASSE CURTO"
+	blue_passes += 1
 	_release_ball(direction.normalized() * speed, 150.0 if pass_mode == 3 else 0.0, 34.0 * (-1.0 if facing.y <= 0.0 else 1.0) if pass_mode == 4 else 0.0)
 	match_message = last_pass_style + (" PARA COMPANHEIRO" if target_index >= 0 else " PARA FRENTE")
 
