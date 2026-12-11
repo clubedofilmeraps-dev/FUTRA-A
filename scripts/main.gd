@@ -1248,7 +1248,7 @@ func _resolve_ball_challenges(_delta: float) -> void:
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
 		if _resolve_blue_carrier_challenge(red_team[possession_index]):
 			return
-		if not user_player.sent_off and user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
+		if not user_player.sent_off and user_player.position.distance_to(red_team[possession_index].position) < 22.0 and red_team[possession_index].position.distance_to(ball_position) < 38.0 and tackle_cooldown <= 0.0:
 			var pressure := (user_player.position - red_team[possession_index].position).normalized()
 			if pressure.dot(facing) > 0.55 and is_containing:
 				_set_possession(-1, -1)
@@ -1281,8 +1281,8 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 		_issue_card(defender, true, false)
 		_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
 		return
-	var tackle_chance := 0.16 + (0.28 if ball_access else 0.0) + (defensive_skill - ball_protection) / 260.0
-	if randf() < clampf(tackle_chance, 0.10, 0.62):
+	var tackle_chance := 0.58 + (defensive_skill - ball_protection) / 230.0
+	if ball_access and randf() < clampf(tackle_chance, 0.18, 0.72):
 		red_tackles += 1
 		_set_possession(2, defender_index)
 		match_message = "ADVERSARIO DESARMA!"
@@ -1317,8 +1317,8 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 		_issue_card(defender, false, false)
 		_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 		return true
-	var tackle_chance := 0.16 + (0.28 if ball_access else 0.0) + (defensive_skill - ball_protection) / 260.0
-	if randf() < clampf(tackle_chance, 0.10, 0.62):
+	var tackle_chance := 0.58 + (defensive_skill - ball_protection) / 230.0
+	if ball_access and randf() < clampf(tackle_chance, 0.18, 0.72):
 		blue_tackles += 1
 		if defender == user_player:
 			_set_possession(0, -1)
@@ -1776,8 +1776,10 @@ func _resolve_player_spacing(delta: float) -> void:
 		for j in range(i + 1, all_positions.size()):
 			var offset: Vector2 = all_positions[j] - all_positions[i]
 			var distance := offset.length()
-			if distance > 0.001 and distance < PLAYER_RADIUS * 1.95:
-				var push := offset.normalized() * ((PLAYER_RADIUS * 1.95 - distance) * 0.5)
+			if distance < PLAYER_RADIUS * 2.0 + 2.0:
+				var separation := offset.normalized() if distance > 0.001 else Vector2.RIGHT.rotated(float(i * 7 + j * 13) * 0.37)
+				var overlap := PLAYER_RADIUS * 2.0 + 2.0 - distance
+				var push := separation * (overlap * 0.5)
 				all_positions[i] -= push
 				all_positions[j] += push
 	user_player.position = _clamp_player(all_positions[0])
