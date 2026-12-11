@@ -1,5 +1,7 @@
 extends RefCounted
 
+const MatchRules = preload("res://scripts/systems/match_rules.gd")
+
 # Física independente da bola. Mantém a simulação leve para PCs modestos.
 # A bola não ricocheteia nas linhas: o sistema informa a saída para as regras da partida.
 static func integrate(
@@ -26,18 +28,7 @@ static func integrate(
 			next_vertical_velocity = 0.0
 			next_velocity *= 0.88
 
-	var center_y := field.get_center().y
-	var crossed_left := next_position.x < field.position.x - radius
-	var crossed_right := next_position.x > field.end.x + radius
-	var inside_goal_mouth := next_height < 24.0 and absf(next_position.y - center_y) <= goal_half_width
-	var out_type := ""
-
-	if crossed_left and not inside_goal_mouth:
-		out_type = "left_goal_line"
-	elif crossed_right and not inside_goal_mouth:
-		out_type = "right_goal_line"
-	elif next_position.y < field.position.y - radius or next_position.y > field.end.y + radius:
-		out_type = "touchline"
+	var out_type := MatchRules.classify_out_of_play(next_position, field, goal_half_width, next_height, radius)
 
 	return {
 		"position": next_position,
