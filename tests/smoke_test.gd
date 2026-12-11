@@ -43,8 +43,8 @@ func _run_smoke_test() -> void:
 		_fail("campo ampliado nao foi aplicado")
 		return
 	game._give_restart_possession(0, Vector2(game.field_rect.position.x + 72.0, game.field_rect.get_center().y), "GOAL_KICK")
-	if not game.blue_keeper_has_ball or game.possession_side != -1:
-		_fail("tiro de meta azul nao foi entregue ao goleiro")
+	if not game.blue_keeper_has_ball or not game.keeper_control_mode or game.possession_side != -1:
+		_fail("tiro de meta azul nao foi entregue ao goleiro controlavel")
 		return
 	if game.user_player.position.distance_to(game.field_rect.get_center()) > 500.0:
 		_fail("tiro de meta teleportou o atacante para a frente")
@@ -60,6 +60,21 @@ func _run_smoke_test() -> void:
 		return
 	game._restart_match()
 	print("SMOKE: dimensoes, tiro de meta pelo goleiro e dominio confirmados")
+	var original_user = game.user_player
+	game._set_possession(1, 2)
+	if game.possession_side != 0 or game.user_player == original_user or game.blue_team[2] != original_user:
+		_fail("controle nao mudou automaticamente para o companheiro que dominou")
+		return
+	game._restart_match()
+	game.blue_team[0].position = Vector2(600.0, 360.0)
+	game.user_player.position = Vector2(200.0, 200.0)
+	game.red_team[0].position = Vector2(610.0, 360.0)
+	game._set_possession(2, 0)
+	if game.user_player.position.distance_to(Vector2(600.0, 360.0)) > 0.1:
+		_fail("controle defensivo nao selecionou o jogador azul mais proximo")
+		return
+	game._restart_match()
+	print("SMOKE: troca automática para receptor e defensor mais proximo confirmada")
 	if game.possession_side != 0 or game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
 		_fail("pontape inicial azul nao foi configurado no centro")
 		return
