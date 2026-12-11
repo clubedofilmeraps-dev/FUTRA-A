@@ -160,6 +160,12 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	var pads := Input.get_connected_joypads()
 	var start_pressed := not pads.is_empty() and _pad_button_just_pressed(pads[0], JOY_BUTTON_START)
+	if _key_just_pressed(KEY_ESCAPE):
+		if match_paused or match_finished:
+			call_deferred("_return_to_menu")
+		else:
+			match_paused = true
+			match_message = "PAUSADO"
 	if _key_just_pressed(KEY_P) or start_pressed:
 		if not match_finished:
 			match_paused = not match_paused
@@ -211,6 +217,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	frame_just_pressed_keys.clear()
 	frame_just_pressed_buttons.clear()
+
+func _return_to_menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 func _restart_match() -> void:
 	last_touch_team = -1
@@ -1886,11 +1895,11 @@ func _draw() -> void:
 				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "AZUL %d x %d VERMELHO" % [blue_score, red_score], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, LINE)
 				draw_string(font, panel_rect.position + Vector2(28.0, 118.0), "POSSE %d-%d%% | CHUTES %d-%d" % [blue_percent, red_percent, blue_shots, red_shots], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, LINE)
 				draw_string(font, panel_rect.position + Vector2(28.0, 148.0), "PASSES %d-%d | DESARMES %d-%d" % [blue_passes, red_passes, blue_tackles, red_tackles], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, LINE)
-				draw_string(font, panel_rect.position + Vector2(28.0, 188.0), "Pressione R para jogar novamente", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f4e285"))
+				draw_string(font, panel_rect.position + Vector2(28.0, 188.0), "R: jogar novamente | Esc: voltar ao menu", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f4e285"))
 			else:
 				draw_string(font, panel_rect.position + Vector2(28.0, 43.0), "PARTIDA PAUSADA", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("#f4e285"))
-				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "P / START para continuar", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
-				draw_string(font, panel_rect.position + Vector2(28.0, 106.0), "R para reiniciar a partida", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "P / START / Esc para continuar", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 106.0), "R: reiniciar | Esc: menu", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false, shirt_number: int = 0, velocity: Vector2 = Vector2.ZERO) -> void:
 	# Atletas vetoriais animados pela velocidade: sem spritesheets ou texturas pesadas.
