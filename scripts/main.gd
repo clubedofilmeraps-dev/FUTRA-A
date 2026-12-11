@@ -47,6 +47,7 @@ var last_touch_team := -1 # 0 = azul, 1 = vermelho
 var throw_ins := 0
 var corners := 0
 var goal_kicks := 0
+var offsides := 0
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
 var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
@@ -153,6 +154,7 @@ func _restart_match() -> void:
 	throw_ins = 0
 	corners = 0
 	goal_kicks = 0
+	offsides = 0
 	blue_score = 0
 	red_score = 0
 	match_time = 0.0
@@ -195,7 +197,7 @@ func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
 	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 	var red_percent := 100 - blue_percent
-	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks]
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d | Impedimentos %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks, offsides]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -357,8 +359,10 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 func _pass_to_teammate(pass_mode: int = 0) -> void:
 	blue_passes += 1
 	var target := user_player.position + facing * 150.0
+	var target_index := -1
 	var best_score := -INF
-	for teammate in blue_team:
+	for i in range(blue_team.size()):
+		var teammate: PlayerAgentData = blue_team[i]
 		var offset: Vector2 = teammate.position - user_player.position
 		var distance := offset.length()
 		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
@@ -368,7 +372,15 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			score += forward_gain * 0.8 - absf(distance - 280.0) * 0.15
 		if distance > 42.0 and score > best_score:
 			best_score = score
+			target_index = i
 			target = teammate.position
+	if target_index >= 0:
+		var receiver_position: Vector2 = blue_team[target_index].position
+		if _is_offside(receiver_position, ball_position, true):
+			_award_offside(true, receiver_position)
+			return
+		if pass_mode == 1 or pass_mode == 3 or pass_mode == 5:
+			target = _clamp_player(receiver_position + blue_team[target_index].velocity * 0.35)
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
 		direction = facing
@@ -579,6 +591,9 @@ func _teammate_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = blue_team[target_index].position
+		if _is_offside(target_position, carrier.position, true):
+			_award_offside(true, target_position)
+			return
 		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
@@ -620,6 +635,9 @@ func _opponent_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = red_team[target_index].position
+		if _is_offside(target_position, carrier.position, false):
+			_award_offside(false, target_position)
+			return
 		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
@@ -804,6 +822,10 @@ func _handle_out_of_play(out_type: String) -> void:
 			restart_position.x = field_rect.position.x + 72.0 if out_type == "left_goal_line" else field_rect.end.x - 72.0
 			restart_position.y = center.y
 
+	_give_restart_possession(restart_team, restart_position)
+	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
+
+func _give_restart_possession(restart_team: int, restart_position: Vector2) -> void:
 	if restart_team == 0:
 		var nearest_blue := -1
 		var nearest_distance := user_player.position.distance_squared_to(restart_position)
@@ -837,7 +859,27 @@ func _handle_out_of_play(out_type: String) -> void:
 
 	ball_position = restart_position
 	ball_velocity = Vector2.ZERO
-	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
+	ball_height = 0.0
+	ball_vertical_velocity = 0.0
+
+func _is_offside(receiver_position: Vector2, ball_origin: Vector2, attacking_right: bool) -> bool:
+	var defenders: Array[Vector2] = []
+	if attacking_right:
+		for defender in red_team:
+			defenders.append(defender.position)
+		defenders.append(red_keeper.position)
+	else:
+		defenders.append(user_player.position)
+		for defender in blue_team:
+			defenders.append(defender.position)
+		defenders.append(blue_keeper.position)
+	return MatchRules.is_offside(receiver_position, ball_origin, defenders, attacking_right, field_rect.get_center().x)
+
+func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
+	offsides += 1
+	var defending_team := 1 if attacking_right else 0
+	_give_restart_possession(defending_team, _clamp_player(offside_position))
+	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
 
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
