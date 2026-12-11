@@ -26,7 +26,10 @@ func _run_smoke_test() -> void:
 	if menu_instance.get_child_count() < 2:
 		_fail("menu principal nao construiu a interface")
 		return
-	print("SMOKE: menu principal carregado")
+	if menu_instance.MATCH_SCENE != "res://scenes/main.tscn":
+		_fail("menu nao aponta para o motor completo da partida")
+		return
+	print("SMOKE: menu principal integrado ao motor completo")
 	menu_instance.queue_free()
 	await process_frame
 	var packed: PackedScene = load("res://scenes/main.tscn")
