@@ -51,6 +51,30 @@ func _run_smoke_test() -> void:
 		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
 	print("SMOKE: 22 atletas confirmados")
+
+	# Regressao: o estado pausado deve congelar o relogio, mesmo com delta alto.
+	game.match_clock_running = true
+	game.match_time = 42.0
+	game.match_paused = true
+	game._process(1.0)
+	if absf(game.match_time - 42.0) > 0.001:
+		_fail("relogio avancou durante a pausa")
+		return
+	# O comando de continuar deve retomar o relogio sem acumular o delta da pausa.
+	game.frame_just_pressed_keys[KEY_P] = true
+	game._process(1.0 / 30.0)
+	if game.match_paused or game.match_time <= 42.0 or game.match_time > 42.05:
+		_fail("retomada apos pausa nao restaurou o relogio de forma segura")
+		return
+	print("SMOKE: pausa e retomada do cronometro confirmadas")
+
+	# Regressao: um frame atrasado nao pode provocar salto fisico descontrolado.
+	var time_before_large_delta: float = game.match_time
+	game._process(1.0)
+	if game.match_time - time_before_large_delta > 0.051:
+		_fail("delta alto nao foi limitado para proteger a simulacao")
+		return
+	print("SMOKE: limitacao de delta apos queda de FPS confirmada")
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
 	lane_test_player.position = Vector2(200.0, 100.0)
