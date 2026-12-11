@@ -75,6 +75,15 @@ func _run_smoke_test() -> void:
 	game._restart_match()
 	var field := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
 	var throw_decision := MatchRules.restart_decision("touchline", 0)
+	if not MatchRules.is_penalty_area(Vector2(field.end.x - 80.0, field.get_center().y), true, field):
+		_fail("area de penalti direita nao foi reconhecida")
+		return
+	if not MatchRules.is_penalty_area(Vector2(field.position.x + 80.0, field.get_center().y), false, field):
+		_fail("area de penalti esquerda nao foi reconhecida")
+		return
+	if MatchRules.is_penalty_area(Vector2(field.end.x - 80.0, field.position.y + 20.0), true, field):
+		_fail("posicao fora da largura da area foi marcada como penalti")
+		return
 	var left_goal_decision := MatchRules.restart_decision("left_goal_line", 0)
 	var corner_decision := MatchRules.restart_decision("right_goal_line", 0)
 	if throw_decision["team"] != 1 or throw_decision["kind"] != "THROW_IN":
@@ -121,6 +130,31 @@ func _run_smoke_test() -> void:
 		_fail("tiro livre nao foi concedido a equipe correta")
 		return
 	print("SMOKE: concessao de tiro livre confirmada")
+	game._award_foul(0, Vector2(game.field_rect.end.x - 90.0, game.field_rect.get_center().y), "TESTE", game.blue_attacks_right)
+	if not game.penalty_mode or game.penalty_team != 0 or game.penalties_awarded_blue != 1:
+		_fail("falta dentro da area nao gerou penalti azul")
+		return
+	var low_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
+	game.red_keeper.penalties = 99.0
+	var high_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
+	if high_keeper_penalty_reach <= low_keeper_penalty_reach:
+		_fail("atributo Penalties do goleiro nao aumentou alcance na cobranca")
+		return
+	game._take_penalty(game.user_player, game._blue_attack_direction(), 0.35, 0)
+	if not game.penalty_shot_taken or game.ball_velocity.length() < 400.0 or game.blue_shots <= 0:
+		_fail("cobranca de penalti azul nao foi executada")
+		return
+	game._restart_match()
+	game._award_foul(1, Vector2(game.field_rect.position.x + 90.0, game.field_rect.get_center().y), "TESTE", not game.blue_attacks_right)
+	if not game.penalty_mode or game.penalty_team != 1 or game.penalties_awarded_red != 1:
+		_fail("falta dentro da area nao gerou penalti vermelho")
+		return
+	game._execute_ai_penalty()
+	if not game.penalty_shot_taken or game.ball_velocity.length() < 400.0 or game.red_shots <= 0:
+		_fail("cobranca de penalti da IA nao foi executada")
+		return
+	game._restart_match()
+	print("SMOKE: penaltis azul/vermelho e defesa de penalti do goleiro confirmados")
 	game.possession_side = 1
 	game.possession_index = 0
 	game.blue_team[0].position = Vector2(700.0, 300.0)
