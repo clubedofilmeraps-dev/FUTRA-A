@@ -2,7 +2,7 @@
   "name": "futraca",
   "version": "1.0.0",
   "description": "FutRaça playable football game based on the MIT Soccer Engine",
-  "main": "app.js",
+  "main": "electron/main.cjs",
   "scripts": {
     "build:css": "node build-styles.mjs",
     "build:js": "node build-browser.mjs",
