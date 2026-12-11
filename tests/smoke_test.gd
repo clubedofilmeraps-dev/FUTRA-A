@@ -121,6 +121,7 @@ func _run_smoke_test() -> void:
 			_fail("atleta saiu dos limites do campo durante a simulacao")
 			return
 	print("SMOKE: dez segundos de partida 11x11 sem estados invalidos")
+	game._restart_match() # Isola os testes de regras que seguem a simulacao longa.
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
 	lane_test_player.position = Vector2(200.0, 100.0)
