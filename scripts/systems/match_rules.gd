@@ -39,3 +39,40 @@ static func restart_decision(out_type: String, last_touch_team: int) -> Dictiona
 				return {"team": 0, "kind": "GOAL_KICK"}
 			return {"team": 1, "kind": "CORNER"}
 	return {"team": 0, "kind": "THROW_IN"}
+
+static func is_offside(
+	receiver_position: Vector2,
+	ball_position: Vector2,
+	defending_positions: Array[Vector2],
+	attacking_right: bool,
+	halfway_x: float
+) -> bool:
+	# A regra compara o recebedor com a bola e o penúltimo adversário.
+	if attacking_right:
+		if receiver_position.x <= halfway_x or receiver_position.x <= ball_position.x:
+			return false
+		var last_defender_x := -INF
+		var second_last_defender_x := -INF
+		for defender in defending_positions:
+			if defender.x > last_defender_x:
+				second_last_defender_x = last_defender_x
+				last_defender_x = defender.x
+			elif defender.x > second_last_defender_x:
+				second_last_defender_x = defender.x
+		if second_last_defender_x == -INF:
+			return false
+		return receiver_position.x > second_last_defender_x + 2.0
+
+	if receiver_position.x >= halfway_x or receiver_position.x >= ball_position.x:
+		return false
+	var first_defender_x := INF
+	var second_defender_x := INF
+	for defender in defending_positions:
+		if defender.x < first_defender_x:
+			second_defender_x = first_defender_x
+			first_defender_x = defender.x
+		elif defender.x < second_defender_x:
+			second_defender_x = defender.x
+	if second_defender_x == INF:
+		return false
+	return receiver_position.x < second_defender_x - 2.0
