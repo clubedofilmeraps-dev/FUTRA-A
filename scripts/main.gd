@@ -62,6 +62,16 @@ var keeper_rushing := false
 var blue_keeper_has_ball := false
 var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
+var blue_shots := 0
+var red_shots := 0
+var blue_passes := 0
+var red_passes := 0
+var blue_tackles := 0
+var red_tackles := 0
+var blue_saves := 0
+var red_saves := 0
+var blue_possession_time := 0.0
+var red_possession_time := 0.0
 
 func _ready() -> void:
 	print("FutRaça iniciado | Godot ", Engine.get_version_info().string,
@@ -94,9 +104,13 @@ func _process(delta: float) -> void:
 		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
 		slide_timer = maxf(0.0, slide_timer - delta)
 		match_time += delta
+		if possession_side == 0 or possession_side == 1:
+			blue_possession_time += delta
+		elif possession_side == 2:
+			red_possession_time += delta
 		if match_time >= MATCH_LENGTH:
 			match_finished = true
-			match_message = "FIM DE JOGO - R PARA REINICIAR"
+			match_message = "FIM DE JOGO | " + _match_summary()
 		else:
 			_update_user_player(delta)
 			_update_teammates(delta)
@@ -135,6 +149,22 @@ func _restart_match() -> void:
 	tackle_cooldown = 0.0
 	slide_timer = 0.0
 	match_message = "APITO INICIAL"
+	blue_shots = 0
+	red_shots = 0
+	blue_passes = 0
+	red_passes = 0
+	blue_tackles = 0
+	red_tackles = 0
+	blue_saves = 0
+	red_saves = 0
+	blue_possession_time = 0.0
+	red_possession_time = 0.0
+
+func _match_summary() -> String:
+	var total_possession := blue_possession_time + red_possession_time
+	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
+	var red_percent := 100 - blue_percent
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -257,6 +287,7 @@ func _update_user_player(delta: float) -> void:
 			match_message = "GOLEIRO: SAÍDA"
 
 func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: bool = false) -> void:
+	blue_shots += 1
 	var direction := facing
 	if curve:
 		direction = direction.rotated(0.10 if facing.y <= 0.0 else -0.10)
@@ -282,6 +313,7 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	match_message = style + "!"
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
+	blue_passes += 1
 	var target := user_player.position + facing * 150.0
 	var best_score := -INF
 	for teammate in blue_team:
@@ -337,6 +369,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	match_message = last_pass_style + "!"
 
 func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
+	blue_tackles += 1
 	tackle_cooldown = 0.92 if is_slide and hard else (0.72 if is_slide else (0.62 if hard else 0.42))
 	if is_slide:
 		slide_timer = 0.42 if hard else 0.32
@@ -487,6 +520,7 @@ func _teammate_make_decision(index: int) -> void:
 		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
 		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.19, 0.0, 0.19)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
+		blue_shots += 1
 		_release_ball(shot_direction * KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.84)
 		match_message = "COMPANHEIRO FINALIZA"
 		return
@@ -508,6 +542,7 @@ func _teammate_make_decision(index: int) -> void:
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
 		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
 		var pass_speed: float = PASS_SPEED * carrier.technical_factor(pass_skill)
+		blue_passes += 1
 		_release_ball(pass_direction * pass_speed, 0.0)
 		match_message = "COMPANHEIRO TOCA A BOLA"
 	teammate_decision_timer = 0.0
@@ -526,6 +561,7 @@ func _opponent_make_decision(index: int) -> void:
 		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.22, 0.0, 0.22)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
 		var shot_speed: float = KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.80
+		red_shots += 1
 		_release_ball(shot_direction * shot_speed)
 		match_message = "ADVERSARIO FINALIZA"
 		return
@@ -546,6 +582,7 @@ func _opponent_make_decision(index: int) -> void:
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
 		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
+		red_passes += 1
 		_release_ball(pass_direction * PASS_SPEED * carrier.technical_factor(pass_skill))
 		match_message = "ADVERSARIO TROCA PASSES"
 
@@ -610,6 +647,10 @@ func _keeper_attempt_save(keeper, is_blue: bool) -> void:
 	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
 	var catch_chance := clampf(0.25 + handling_factor * 0.40 + reflex_factor * 0.20, 0.35, 0.88)
 	if randf() <= catch_chance:
+		if is_blue:
+			blue_saves += 1
+		else:
+			red_saves += 1
 		if is_blue:
 			blue_keeper_has_ball = true
 			red_keeper_has_ball = false
@@ -812,9 +853,13 @@ func _draw() -> void:
 	if font:
 		var remaining := maxi(0, int(MATCH_LENGTH - match_time))
 		var clock := "%02d:%02d" % [remaining / 60, remaining % 60]
+		var total_possession := blue_possession_time + red_possession_time
+		var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
+		var red_percent := 100 - blue_percent
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
+		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "LS/WASD mover | RT/SHIFT correr | A/J passe | X/K alto | Y/L enfiada | B/I chute | RB+B chapa | LB+B cavadinha | LT+B trivela | LB+RB+B potente | Defesa: A conter, B desarme, X carrinho | LB/TAB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X passe alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/LB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false) -> void:
