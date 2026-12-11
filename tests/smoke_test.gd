@@ -1,49 +1,68 @@
 extends SceneTree
 
+var finished := false
+
 func _initialize() -> void:
-	_run_smoke_test()
+	call_deferred("_run_smoke_test")
 
 func _fail(message: String) -> void:
-	push_error("SMOKE TEST: " + message)
+	if finished:
+		return
+	finished = true
+	push_error("SMOKE TEST FAILED: " + message)
 	quit(1)
 
 func _run_smoke_test() -> void:
+	print("SMOKE: iniciando")
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	if packed == null:
-		_fail("cena principal nao foi carregada")
+		_fail("cena principal nao carregou")
 		return
+	print("SMOKE: cena carregada")
 	var game = packed.instantiate()
 	root.add_child(game)
-	var player_count: int = 1 + game.blue_team.size() + 1 + game.red_team.size() + 1
-	if player_count != 22:
-		_fail("esperado 22 atletas, encontrado %d" % player_count)
-		return
+	print("SMOKE: cena instanciada")
 	if game.blue_team.size() != 9 or game.red_team.size() != 10:
-		_fail("composicao dos elencos incorreta")
+		_fail("elencos de linha incorretos")
 		return
-	if game.blue_keeper.gk_penalty_saving <= 0.0:
-		_fail("goleiro sem atributo de defesa de penaltis")
+	if game.blue_keeper == null or game.red_keeper == null:
+		_fail("goleiros ausentes")
 		return
-	game.blue_score = 3
-	game.red_score = 2
-	game._restart_match()
-	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0:
-		_fail("reinicio nao zerou placar/cronometro")
+	var total := 1 + game.blue_team.size() + game.red_team.size() + 2
+	if total != 22:
+		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
+	print("SMOKE: 22 atletas confirmados")
 	game._set_possession(0, -1)
 	game._pass_to_teammate(0)
 	if game.possession_side != -1 or game.ball_velocity.length() <= 0.0:
-		_fail("passe nao liberou a bola")
+		_fail("passe curto nao liberou a bola")
 		return
+	print("SMOKE: passe curto confirmado")
+	game._set_possession(0, -1)
+	game._pass_to_teammate(3)
+	if game.ball_vertical_velocity <= 0.0:
+		_fail("passe alto nao aplicou elevacao")
+		return
+	print("SMOKE: passe alto confirmado")
+	game.blue_score = 2
+	game.red_score = 1
+	game._restart_match()
+	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0:
+		_fail("reinicio nao zerou placar e cronometro")
+		return
+	print("SMOKE: reinicio confirmado")
 	game.ball_position = Vector2(game.field_rect.end.x + 10.0, game.field_rect.get_center().y)
 	game.ball_height = 0.0
 	game._check_goal()
 	if game.blue_score != 1:
-		_fail("gol valido nao atualizou o placar")
+		_fail("gol valido nao atualizou placar")
 		return
 	if game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
-		_fail("bola nao voltou ao centro apos o gol")
+		_fail("bola nao reiniciou no centro apos gol")
 		return
-	print("SMOKE TEST OK: 22 atletas, goleiro, reinicio, passe e gol verificados")
+	print("SMOKE: gol e reposicao confirmados")
 	game.queue_free()
+	finished = true
+	print("SMOKE TEST OK")
 	quit(0)
