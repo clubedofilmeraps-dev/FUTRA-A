@@ -590,13 +590,7 @@ func _teammate_make_decision(index: int) -> void:
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := _nearest_opponent_distance(carrier.position)
 	if distance_to_goal < 340.0 and pressure > 42.0:
-		var shot_direction: Vector2 = (goal - carrier.position).normalized()
-		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
-		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.19, 0.0, 0.19)
-		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
-		blue_shots += 1
-		_release_ball(shot_direction * KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.84)
-		match_message = "COMPANHEIRO FINALIZA"
+		_execute_ai_shot(carrier, goal, true)
 		return
 	var target_index := -1
 	var target_position: Vector2 = user_player.position
@@ -618,14 +612,7 @@ func _teammate_make_decision(index: int) -> void:
 			_award_offside(true, target_position)
 			return
 		offside_exempt_team = -1
-		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
-		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
-		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
-		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
-		var pass_speed: float = PASS_SPEED * carrier.technical_factor(pass_skill)
-		blue_passes += 1
-		_release_ball(pass_direction * pass_speed, 0.0)
-		match_message = "COMPANHEIRO TOCA A BOLA"
+		_execute_ai_pass(carrier, target_position, true)
 	teammate_decision_timer = 0.0
 
 func _opponent_make_decision(index: int) -> void:
@@ -637,14 +624,7 @@ func _opponent_make_decision(index: int) -> void:
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := user_player.position.distance_to(carrier.position)
 	if distance_to_goal < 410.0 or pressure < 58.0:
-		var shot_direction: Vector2 = (goal - carrier.position).normalized()
-		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
-		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.22, 0.0, 0.22)
-		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
-		var shot_speed: float = KICK_SPEED * carrier.technical_factor(carrier.shot_power) * 0.80
-		red_shots += 1
-		_release_ball(shot_direction * shot_speed)
-		match_message = "ADVERSARIO FINALIZA"
+		_execute_ai_shot(carrier, goal, false)
 		return
 	var target_index := -1
 	var best_score := -INF
@@ -663,13 +643,120 @@ func _opponent_make_decision(index: int) -> void:
 			_award_offside(false, target_position)
 			return
 		offside_exempt_team = -1
-		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
-		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
-		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
-		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
+		_execute_ai_pass(carrier, target_position, false)
+
+func _execute_ai_shot(carrier: PlayerAgentData, goal: Vector2, attacking_right: bool) -> void:
+	var direction := (goal - carrier.position).normalized()
+	var distance_to_goal := carrier.position.distance_to(goal)
+	var keeper: PlayerAgentData = red_keeper if attacking_right else blue_keeper
+	var keeper_advanced := absf(keeper.position.x - (field_rect.end.x if attacking_right else field_rect.position.x)) > 32.0
+	var pressure := _nearest_opponent_distance(carrier.position) if attacking_right else _nearest_blue_distance(carrier.position)
+	var shot_skill := (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
+	var style := "PEITO DO PÉ"
+	var power := 0.86
+	var lift := 0.0
+	var curve := 0.0
+
+	if pressure < 48.0:
+		style = "BICO"
+		power = 0.98
+	elif keeper_advanced and distance_to_goal < 300.0 and randf() < 0.55:
+		style = "CAVADINHA"
+		power = 0.72
+		lift = 175.0
+	elif distance_to_goal > 245.0 and carrier.curve > 69.0 and randf() < 0.28:
+		style = "TRIVELA"
+		power = 0.91
+		curve = 95.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
+	elif distance_to_goal < 210.0 and carrier.finishing > 66.0 and randf() < 0.34:
+		style = "CHAPA / FATIADA"
+		power = 0.78
+		curve = 70.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
+
+	var quality := carrier.technical_factor(shot_skill)
+	var error_amount := clampf((1.0 - quality) * 0.22, 0.0, 0.22)
+	direction = direction.rotated(randf_range(-error_amount, error_amount))
+	var shot_speed := KICK_SPEED * power * (0.76 + carrier.technical_factor(carrier.shot_power) * 0.24)
+	if attacking_right:
+		blue_shots += 1
+	else:
+		red_shots += 1
+	_release_ball(direction * shot_speed, lift, curve)
+	match_message = ("SEU TIME: " if attacking_right else "ADVERSARIO: ") + style + "!"
+
+func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, attacking_right: bool) -> void:
+	var offset := receiver_position - carrier.position
+	var distance := offset.length()
+	var forward_gain := offset.x if attacking_right else -offset.x
+	var pressure := _nearest_opponent_distance(carrier.position) if attacking_right else _nearest_blue_distance(carrier.position)
+	var pass_mode := 0
+	if pressure < 46.0:
+		pass_mode = 2 # Rasteiro forte para escapar da pressão.
+	elif distance > 270.0:
+		pass_mode = 3 # Lançamento por cima.
+	elif forward_gain > 78.0 and distance > 100.0:
+		pass_mode = 1 # Passe em profundidade.
+	elif carrier.curve > 80.0 and randf() < 0.14:
+		pass_mode = 4 # Passe de efeito.
+
+	var target := receiver_position
+	if pass_mode == 1:
+		var receiver_velocity := Vector2.ZERO
+		if attacking_right:
+			if receiver_position.distance_squared_to(user_player.position) < 1.0:
+				receiver_velocity = user_player.velocity
+			else:
+				for teammate in blue_team:
+					if teammate.position.distance_squared_to(receiver_position) < 1.0:
+						receiver_velocity = teammate.velocity
+						break
+		else:
+			for opponent in red_team:
+				if opponent.position.distance_squared_to(receiver_position) < 1.0:
+					receiver_velocity = opponent.velocity
+					break
+		target += receiver_velocity * 0.32
+
+	var direction := (target - carrier.position).normalized()
+	var attribute := (carrier.short_passing + carrier.vision) * 0.5
+	if pass_mode == 1 or pass_mode == 3:
+		attribute = (carrier.long_passing + carrier.vision) * 0.5
+	elif pass_mode == 4:
+		attribute = (carrier.curve + carrier.vision + carrier.short_passing) / 3.0
+	var quality := carrier.technical_factor(attribute)
+	var error_amount := clampf((1.0 - quality) * 0.15, 0.0, 0.15)
+	direction = direction.rotated(randf_range(-error_amount, error_amount))
+	var speed := PASS_SPEED * quality
+	var lift := 0.0
+	var curve := 0.0
+	var style := "PASSE CURTO"
+	match pass_mode:
+		1:
+			speed = THROUGH_PASS_SPEED * quality
+			style = "PASSE EM PROFUNDIDADE"
+		2:
+			speed = DRIVEN_PASS_SPEED * quality
+			style = "PASSE RASTEIRO FORTE"
+		3:
+			speed = PASS_SPEED * 0.86 * quality
+			lift = 165.0
+			style = "LANÇAMENTO"
+		4:
+			speed = PASS_SPEED * 0.92 * quality
+			curve = 58.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
+			style = "PASSE DE EFEITO"
+	if attacking_right:
+		blue_passes += 1
+	else:
 		red_passes += 1
-		_release_ball(pass_direction * PASS_SPEED * carrier.technical_factor(pass_skill))
-		match_message = "ADVERSARIO TROCA PASSES"
+	_release_ball(direction * speed, lift, curve)
+	match_message = ("SEU TIME: " if attacking_right else "ADVERSARIO: ") + style
+
+func _nearest_blue_distance(position: Vector2) -> float:
+	var nearest := user_player.position.distance_to(position)
+	for teammate in blue_team:
+		nearest = minf(nearest, teammate.position.distance_to(position))
+	return nearest
 
 func _nearest_opponent_distance(position: Vector2) -> float:
 	var nearest := INF
