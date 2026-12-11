@@ -25,6 +25,9 @@ const PLAYER_RADIUS := 15.0
 const BALL_RADIUS := 7.0
 const GOAL_HALF_WIDTH := 58.0
 const MATCH_LENGTH := 180.0
+const SIMULATION_STEP := 1.0 / 60.0
+const MAX_FRAME_DELTA := 0.05
+const MAX_SIMULATION_STEPS_PER_FRAME := 3
 
 var field_rect := Rect2(Vector2(30.0, 30.0), Vector2(1220.0, 660.0))
 var user_player: PlayerAgentData = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
@@ -37,6 +40,7 @@ var facing := Vector2.RIGHT
 var blue_score := 0
 var red_score := 0
 var match_time := 0.0
+var simulation_accumulator := 0.0
 var match_clock_running := false
 var match_finished := false
 var match_paused := false
@@ -156,68 +160,98 @@ func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int
 	return roster
 
 func _process(delta: float) -> void:
-	# Evita saltos grandes de física após uma queda momentânea de FPS.
-	delta = minf(delta, 0.05)
+	# A renderizacao pode variar; a simulacao da partida usa passos fixos de 60 Hz.
 	var pads := Input.get_connected_joypads()
-	var start_pressed := not pads.is_empty() and _pad_button_just_pressed(pads[0], JOY_BUTTON_START)
-	var back_pressed := _key_just_pressed(KEY_ESCAPE) or (not pads.is_empty() and _pad_button_just_pressed(pads[0], JOY_BUTTON_BACK))
+	var active_pad := pads[0] if not pads.is_empty() else -1
+	var start_pressed := active_pad >= 0 and _pad_button_just_pressed(active_pad, JOY_BUTTON_START)
+	var back_pressed := _key_just_pressed(KEY_ESCAPE) or (active_pad >= 0 and _pad_button_just_pressed(active_pad, JOY_BUTTON_BACK))
 	if back_pressed:
+		frame_just_pressed_keys.erase(KEY_ESCAPE)
+		if active_pad >= 0:
+			frame_just_pressed_buttons.erase("%d:%d" % [active_pad, JOY_BUTTON_BACK])
 		if match_paused or match_finished:
 			call_deferred("_return_to_menu")
 		else:
 			match_paused = true
 			match_message = "PAUSADO"
 	if _key_just_pressed(KEY_P) or start_pressed:
+		frame_just_pressed_keys.erase(KEY_P)
+		if active_pad >= 0:
+			frame_just_pressed_buttons.erase("%d:%d" % [active_pad, JOY_BUTTON_START])
 		if not match_finished:
 			match_paused = not match_paused
 			match_message = "PAUSADO" if match_paused else "JOGO EM ANDAMENTO"
 	if _key_just_pressed(KEY_R):
+		frame_just_pressed_keys.erase(KEY_R)
 		_restart_match()
-	if not match_finished and not match_paused:
-		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
-		slide_timer = maxf(0.0, slide_timer - delta)
-		user_player.challenge_cooldown = maxf(0.0, user_player.challenge_cooldown - delta)
-		if penalty_mode:
-			if match_clock_running:
-				match_time += delta
-			penalty_elapsed += delta
-			_update_goalkeepers(delta)
-			if penalty_team == 0:
-				_update_user_penalty_input(delta)
-			elif not penalty_shot_taken and penalty_elapsed >= 1.0:
-				_execute_ai_penalty()
-			if penalty_shot_taken:
-				_update_ball(delta)
-				_check_goal()
-		else:
-			if match_clock_running:
-				match_time += delta
-			if match_clock_running and not halftime_done and match_time >= MATCH_LENGTH * 0.5:
-				_begin_second_half()
-			if possession_side == 0 or possession_side == 1:
-				blue_possession_time += delta
-			elif possession_side == 2:
-				red_possession_time += delta
-			if match_clock_running and match_time >= MATCH_LENGTH:
-				match_finished = true
-				match_message = "FIM DE JOGO | " + _match_summary()
-			else:
-				if keeper_control_mode or not user_player.sent_off:
-					_update_user_player(delta)
-				else:
-					user_player.stop()
-				_update_teammates(delta)
-				_update_opponents(delta)
-				_update_goalkeepers(delta)
-				_update_ball(delta)
-				_resolve_ball_reception()
-				_resolve_ball_challenges(delta)
-				if not penalty_mode:
-					_resolve_player_spacing(delta)
-				_check_goal()
+
+	if match_paused or match_finished:
+		simulation_accumulator = 0.0
+		# Nunca guardar comandos de jogo pressionados durante a pausa.
+		frame_just_pressed_keys.clear()
+		frame_just_pressed_buttons.clear()
+	else:
+		simulation_accumulator += minf(maxf(delta, 0.0), MAX_FRAME_DELTA)
+		var steps := 0
+		while simulation_accumulator + 0.000001 >= SIMULATION_STEP and steps < MAX_SIMULATION_STEPS_PER_FRAME:
+			_simulate_match_tick(SIMULATION_STEP)
+			simulation_accumulator -= SIMULATION_STEP
+			steps += 1
+			# Eventos de pressionamento so podem ser consumidos uma vez,
+			# mesmo quando um frame renderizado exige varios passos de simulacao.
+			frame_just_pressed_keys.clear()
+			frame_just_pressed_buttons.clear()
+			if match_paused or match_finished:
+				simulation_accumulator = 0.0
+				break
 	queue_redraw()
-	frame_just_pressed_keys.clear()
-	frame_just_pressed_buttons.clear()
+
+func _simulate_match_tick(delta: float) -> void:
+	if match_finished or match_paused:
+		return
+	tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
+	slide_timer = maxf(0.0, slide_timer - delta)
+	user_player.challenge_cooldown = maxf(0.0, user_player.challenge_cooldown - delta)
+	if penalty_mode:
+		if match_clock_running:
+			match_time += delta
+		penalty_elapsed += delta
+		_update_goalkeepers(delta)
+		if penalty_team == 0:
+			_update_user_penalty_input(delta)
+		elif not penalty_shot_taken and penalty_elapsed >= 1.0:
+			_execute_ai_penalty()
+		if penalty_shot_taken:
+			_update_ball(delta)
+			_check_goal()
+		return
+
+	if match_clock_running:
+		match_time += delta
+	if match_clock_running and not halftime_done and match_time >= MATCH_LENGTH * 0.5:
+		_begin_second_half()
+	if possession_side == 0 or possession_side == 1:
+		blue_possession_time += delta
+	elif possession_side == 2:
+		red_possession_time += delta
+	if match_clock_running and match_time >= MATCH_LENGTH:
+		match_finished = true
+		match_message = "FIM DE JOGO | " + _match_summary()
+		return
+
+	if keeper_control_mode or not user_player.sent_off:
+		_update_user_player(delta)
+	else:
+		user_player.stop()
+	_update_teammates(delta)
+	_update_opponents(delta)
+	_update_goalkeepers(delta)
+	_update_ball(delta)
+	_resolve_ball_reception()
+	_resolve_ball_challenges(delta)
+	if not penalty_mode:
+		_resolve_player_spacing(delta)
+	_check_goal()
 
 func _return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
