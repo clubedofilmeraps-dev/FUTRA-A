@@ -87,6 +87,23 @@ func _run_smoke_test() -> void:
 		_fail("tiro livre nao foi concedido a equipe correta")
 		return
 	print("SMOKE: concessao de tiro livre confirmada")
+	game.possession_side = 1
+	game.possession_index = 0
+	game.blue_team[0].position = Vector2(700.0, 300.0)
+	game.blue_team[0].velocity = Vector2.ZERO
+	var blue_shots_before: int = game.blue_shots
+	game._execute_ai_shot(game.blue_team[0], Vector2(game.field_rect.end.x, game.field_rect.get_center().y), true)
+	if game.blue_shots != blue_shots_before + 1 or game.ball_velocity.length() <= 0.0:
+		_fail("finalizacao variada da IA azul nao foi executada")
+		return
+	game._set_possession(2, 0)
+	game.red_team[0].position = Vector2(500.0, 300.0)
+	var red_passes_before: int = game.red_passes
+	game._execute_ai_pass(game.red_team[0], Vector2(300.0, 260.0), false)
+	if game.red_passes != red_passes_before + 1 or game.ball_velocity.length() <= 0.0:
+		_fail("passe variado da IA vermelha nao foi executado")
+		return
+	print("SMOKE: variacao de finalizacao e passes da IA confirmada")
 	game._set_possession(0, -1)
 	game._pass_to_teammate(0)
 	if game.possession_side != -1 or game.ball_velocity.length() <= 0.0:
