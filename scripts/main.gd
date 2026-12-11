@@ -643,6 +643,29 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			ball_velocity = facing * (125.0 if is_slide else 85.0)
 			match_message = "DISPUTA DE BOLA!"
 
+func _tactical_support_target(player: PlayerAgentData, base: Vector2, attack_direction: Vector2, team_has_ball: bool, ball: Vector2) -> Vector2:
+	var target := base
+	var role := player.role
+	var lateral := clampf((ball.y - field_rect.get_center().y) * 0.22, -62.0, 62.0)
+	if team_has_ball:
+		match role:
+			"forward":
+				target += attack_direction * 78.0
+				target.y = lerpf(target.y, ball.y + (28.0 if base.y < ball.y else -28.0), 0.24)
+			"midfielder":
+				target += attack_direction * 28.0
+				target.y += lateral * 0.42
+			_:
+				target -= attack_direction * 24.0
+				target.y += lateral * 0.18
+	else:
+		# Bloco compacto: encurta a distância entre setores e protege o corredor central.
+		target += attack_direction * 18.0
+		target.y = lerpf(target.y, field_rect.get_center().y + (base.y - field_rect.get_center().y) * 0.72, 0.28)
+		if role == "defender":
+			target -= attack_direction * 18.0
+	return _clamp_player(target)
+
 func _update_teammates(delta: float) -> void:
 	var bases: Array[Vector2] = blue_base_positions
 	var blue_direction := _blue_attack_direction()
@@ -672,6 +695,8 @@ func _update_teammates(delta: float) -> void:
 		if blue_team[i].sent_off:
 			continue
 		var target: Vector2 = bases[i] if blue_attacks_right else _mirror_field_position(bases[i])
+		if possession_side == 0 or possession_side == 2:
+			target = _tactical_support_target(blue_team[i], target, blue_direction, possession_side == 0, ball_position)
 		if possession_side == 1 and possession_index == i:
 			var blue_goal_x := field_rect.end.x - 90.0 if blue_attacks_right else field_rect.position.x + 90.0
 			target = Vector2(blue_goal_x, clampf(blue_team[i].position.y + (field_rect.get_center().y - blue_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
@@ -722,6 +747,8 @@ func _update_opponents(delta: float) -> void:
 		if red_team[i].sent_off:
 			continue
 		var target: Vector2 = red_bases[i] if blue_attacks_right else _mirror_field_position(red_bases[i])
+		if possession_side == 2 or possession_side == 0:
+			target = _tactical_support_target(red_team[i], target, red_direction, possession_side == 2, ball_position)
 		if possession_side == 2 and possession_index == i:
 			var red_goal_x := field_rect.position.x + 90.0 if blue_attacks_right else field_rect.end.x - 90.0
 			target = Vector2(red_goal_x, clampf(red_team[i].position.y + (field_rect.get_center().y - red_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
