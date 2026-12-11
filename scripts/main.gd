@@ -31,6 +31,7 @@ var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
 var ball_height := 0.0
 var ball_vertical_velocity := 0.0
+var ball_curve := 0.0
 var facing := Vector2.RIGHT
 var blue_score := 0
 var red_score := 0
@@ -138,6 +139,7 @@ func _restart_match() -> void:
 	ball_velocity = Vector2.ZERO
 	ball_height = 0.0
 	ball_vertical_velocity = 0.0
+	ball_curve = 0.0
 	facing = Vector2.RIGHT
 	possession_side = -1
 	possession_index = -1
@@ -304,12 +306,23 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	var execution_quality: float = user_player.technical_factor(shot_attribute)
 	var power_quality: float = user_player.technical_factor(user_player.shot_power)
 	var speed := KICK_SPEED * power * (0.72 + power_quality * 0.28)
+	var curve_strength := 0.0
+	if style.contains("TRIVELA"):
+		speed *= 0.96
+		curve_strength = 115.0 * (-1.0 if facing.y <= 0.0 else 1.0)
+	elif style.contains("CHAPA") or style.contains("FATIADA"):
+		speed *= 0.86
+		curve_strength = 82.0 * (-1.0 if facing.y <= 0.0 else 1.0)
+	elif style.contains("BICO"):
+		speed *= 1.12
+	elif style.contains("PEITO DO PÉ"):
+		speed *= 1.06
 	var execution_error := clampf((1.0 - execution_quality) * 0.20, 0.0, 0.20)
 	if execution_error > 0.001:
 		direction = direction.rotated(randf_range(-execution_error, execution_error))
 	if chip:
 		speed *= 0.82
-	_release_ball(direction * speed, 190.0 if chip else 0.0)
+	_release_ball(direction * speed, 190.0 if chip else 0.0, curve_strength)
 	match_message = style + "!"
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
@@ -365,7 +378,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			last_pass_style = "ENFIADA FORTE"
 		_:
 			last_pass_style = "PASSE CURTO"
-	_release_ball(direction.normalized() * speed, 165.0 if pass_mode == 3 else 0.0)
+	_release_ball(direction.normalized() * speed, 165.0 if pass_mode == 3 else 0.0, 58.0 * (-1.0 if facing.y <= 0.0 else 1.0) if pass_mode == 4 else 0.0)
 	match_message = last_pass_style + "!"
 
 func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
@@ -698,6 +711,9 @@ func _update_ball(delta: float) -> void:
 	ball_velocity = physics_state.velocity
 	ball_height = physics_state.height
 	ball_vertical_velocity = physics_state.vertical_velocity
+	if absf(ball_curve) > 0.1 and ball_velocity.length_squared() > 1.0:
+		ball_velocity += ball_velocity.orthogonal().normalized() * ball_curve * delta
+		ball_curve = move_toward(ball_curve, 0.0, 24.0 * delta)
 
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
@@ -752,6 +768,7 @@ func _reset_after_goal(message: String) -> void:
 	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 
 func _set_possession(side: int, index: int) -> void:
+	ball_curve = 0.0
 	possession_side = side
 	possession_index = index
 	ball_velocity = Vector2.ZERO
@@ -760,7 +777,8 @@ func _set_possession(side: int, index: int) -> void:
 	opponent_decision_timer = 0.0
 	teammate_decision_timer = 0.0
 
-func _release_ball(velocity: Vector2, lift: float = 0.0) -> void:
+func _release_ball(velocity: Vector2, lift: float = 0.0, curve: float = 0.0) -> void:
+	ball_curve = curve
 	possession_side = -1
 	possession_index = -1
 	ball_velocity = velocity
