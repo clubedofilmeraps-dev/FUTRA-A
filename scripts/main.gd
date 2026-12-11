@@ -240,6 +240,7 @@ func _restart_match() -> void:
 	blue_keeper_has_ball = false
 	red_keeper_has_ball = false
 	keeper_hold_timer = 0.0
+	keeper_control_mode = false
 	tackle_cooldown = 0.0
 	slide_timer = 0.0
 	match_message = "APITO INICIAL"
