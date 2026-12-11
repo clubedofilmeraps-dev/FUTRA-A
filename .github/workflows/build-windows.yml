@@ -23,6 +23,9 @@ jobs:
       - name: Importar recursos do projeto
         run: godot --headless --editor --path . --quit
 
+      - name: Validar a partida antes de exportar
+        timeout-minutes: 1
+        run: godot --headless --path . --script res://tests/smoke_test.gd --quit-after 120
       - name: Exportar jogo para Windows
         run: |
           mkdir -p build
