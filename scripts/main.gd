@@ -537,7 +537,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 			foul_chance += 0.05
 		if randf() < clampf(foul_chance, 0.02, 0.42):
 			fouls_blue += 1
-			_award_free_kick(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO")
+			_award_foul(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return
 		if best_distance < reach * 0.72 and randf() < 0.72:
 			_set_possession(-1, -1)
@@ -995,7 +995,7 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
 		if randf() < foul_chance:
 			fouls_red += 1
-			_award_free_kick(0, carrier.position, "FALTA! TIRO LIVRE AZUL")
+			_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
 			return
 		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
 		if randf() < tackle_chance:
@@ -1015,7 +1015,7 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
 		if randf() < foul_chance:
 			fouls_blue += 1
-			_award_free_kick(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO")
+			_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
 			return true
 		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
 		if randf() < tackle_chance:
@@ -1110,8 +1110,114 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
 	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
 
+func _award_foul(restart_team: int, foul_position: Vector2, message: String, attacking_right: bool) -> void:
+	if MatchRules.is_penalty_area(foul_position, attacking_right, field_rect):
+		if restart_team == 0:
+			penalties_awarded_blue += 1
+		else:
+			penalties_awarded_red += 1
+		_setup_penalty(restart_team)
+		return
+	_award_free_kick(restart_team, foul_position, message)
+
+func _award_penalty(team: int) -> void:
+	if team == 0:
+		penalties_awarded_blue += 1
+	else:
+		penalties_awarded_red += 1
+	_setup_penalty(team)
+
+func _setup_penalty(team: int) -> void:
+	penalty_mode = true
+	penalty_team = team
+	penalty_shot_taken = false
+	penalty_elapsed = 0.0
+	penalty_aim_y = 0.0
+	penalty_kicker_index = -1
+	var attack_direction := _blue_attack_direction() if team == 0 else _red_attack_direction()
+	var goal_line_x := field_rect.end.x if attack_direction.x > 0.0 else field_rect.position.x
+	var spot := Vector2(goal_line_x - attack_direction.x * 170.0, field_rect.get_center().y)
+	var defending_keeper: PlayerAgentData = red_keeper if team == 0 else blue_keeper
+	defending_keeper.position = Vector2(goal_line_x - attack_direction.x * 8.0, field_rect.get_center().y)
+	defending_keeper.stop()
+	for athlete in blue_team:
+		athlete.stop()
+	for athlete in red_team:
+		athlete.stop()
+	user_player.stop()
+	if team == 0:
+		user_player.position = spot - attack_direction * 28.0
+		facing = attack_direction
+		_set_possession(0, -1)
+	else:
+		var best_index := 0
+		var best_score := -INF
+		for i in range(red_team.size()):
+			var candidate: PlayerAgentData = red_team[i]
+			var score: float = candidate.penalties * 0.65 + candidate.finishing * 0.35
+			if score > best_score:
+				best_score = score
+				best_index = i
+		penalty_kicker_index = best_index
+		red_team[best_index].position = spot - attack_direction * 28.0
+		red_carrier_facing = attack_direction
+		_set_possession(2, best_index)
+	ball_position = spot
+	ball_velocity = Vector2.ZERO
+	ball_height = 0.0
+	ball_vertical_velocity = 0.0
+	ball_curve = 0.0
+	last_touch_team = 1 - team
+	match_message = "PENALTI! AZUL" if team == 0 else "PENALTI! VERMELHO"
+
+func _take_penalty(shooter: PlayerAgentData, attack_direction: Vector2, aim_y: float, team: int) -> void:
+	if not penalty_mode or penalty_shot_taken or team != penalty_team:
+		return
+	var quality := shooter.technical_factor(shooter.penalties)
+	var aim_error := (1.0 - quality) * 0.48
+	var target_y := field_rect.get_center().y + clampf(aim_y, -0.65, 0.65) * 42.0
+	target_y += randf_range(-aim_error, aim_error) * 42.0
+	var target_x := field_rect.end.x if attack_direction.x > 0.0 else field_rect.position.x
+	var direction := (Vector2(target_x + attack_direction.x * 8.0, target_y) - ball_position).normalized()
+	var power_quality := shooter.technical_factor(shooter.shot_power)
+	var speed := 520.0 + power_quality * 80.0
+	penalty_shot_taken = true
+	if team == 0:
+		blue_shots += 1
+	else:
+		red_shots += 1
+	_release_ball(direction * speed, 0.0)
+	match_message = "COBRANÇA DE PÊNALTI!"
+
+func _update_user_penalty_input(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	var controller := not pads.is_empty()
+	var pad := pads[0] if controller else -1
+	var aim_input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if controller:
+		var stick := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		if stick.length() > 0.18:
+			aim_input = stick.limit_length(1.0)
+	var keys_y := float(_key_down(KEY_S)) - float(_key_down(KEY_W))
+	if absf(keys_y) > 0.0:
+		aim_input.y = keys_y
+	penalty_aim_y = clampf(penalty_aim_y + aim_input.y * delta * 0.75, -0.65, 0.65)
+	var shoot_pressed := _key_just_pressed(KEY_I) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_B))
+	if shoot_pressed:
+		_take_penalty(user_player, _blue_attack_direction(), penalty_aim_y, 0)
+
+func _execute_ai_penalty() -> void:
+	if not penalty_mode or penalty_shot_taken or penalty_team != 1 or penalty_kicker_index < 0:
+		return
+	var shooter: PlayerAgentData = red_team[penalty_kicker_index]
+	var aim := -0.48 if shooter.penalties > 78.0 and randf() < 0.5 else 0.48
+	_take_penalty(shooter, _red_attack_direction(), aim, 1)
+
 func _award_free_kick(restart_team: int, foul_position: Vector2, message: String) -> void:
 	free_kicks += 1
+	penalty_mode = false
+	penalty_team = -1
+	penalty_shot_taken = false
 	offside_exempt_team = -1
 	_give_restart_possession(restart_team, _clamp_player(foul_position))
 	match_message = message
