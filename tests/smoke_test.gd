@@ -65,6 +65,12 @@ func _run_smoke_test() -> void:
 	if keeper_target_y < keeper_center_y - 132.1 or keeper_target_y > keeper_center_y + 132.1:
 		_fail("goleiro saiu da faixa lateral de protecao da area")
 		return
+	game.user_player.position = game.field_rect.get_center()
+	game.blue_keeper.position = game.field_rect.get_center()
+	game._resolve_player_spacing(1.0 / 30.0)
+	if game.user_player.position.distance_to(game.blue_keeper.position) < 20.0:
+		_fail("dois atletas sobrepostos nao foram separados")
+		return
 	game._restart_match()
 	var kickoff_center: Vector2 = game.field_rect.get_center()
 	game._setup_kickoff(1)
@@ -163,6 +169,14 @@ func _run_smoke_test() -> void:
 	var boundary_state := BallPhysics.integrate(Vector2(500.0, 57.0), Vector2(0.0, -100.0), 0.0, 0.0, 0.10, field, 7.0, 48.0, 185.0)
 	if boundary_state["out_type"] != "touchline":
 		_fail("bola cruzando a lateral nao foi identificada")
+		return
+	var post_out := MatchRules.classify_out_of_play(Vector2(field.position.x - 10.0, field.get_center().y + 45.0), field, 48.0, 0.0, 7.0)
+	if post_out != "left_goal_line":
+		_fail("bola que passa por fora da trave foi tratada como gol")
+		return
+	var goal_mouth := MatchRules.classify_out_of_play(Vector2(field.position.x - 10.0, field.get_center().y + 35.0), field, 48.0, 0.0, 7.0)
+	if goal_mouth != "":
+		_fail("bola que passa dentro da baliza foi tratada como fora")
 		return
 	game.last_touch_team = 0
 	game.ball_position = Vector2(500.0, 45.0)
