@@ -533,6 +533,7 @@ func _update_teammates(delta: float) -> void:
 		blue_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		blue_team[i].velocity = (blue_team[i].position - previous_position) / maxf(delta, 0.0001)
 		_update_ai_stamina(blue_team[i], blue_team[i].position.distance_to(previous_position), delta)
+		blue_team[i].challenge_cooldown = maxf(0.0, blue_team[i].challenge_cooldown - delta)
 		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < maxf(180.0, blue_team[i].reactions * 2.2):
 			_set_possession(1, i)
 		if possession_side == 1 and possession_index == i:
@@ -571,6 +572,7 @@ func _update_opponents(delta: float) -> void:
 		red_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		red_team[i].velocity = (red_team[i].position - previous_position) / maxf(delta, 0.0001)
 		_update_ai_stamina(red_team[i], red_team[i].position.distance_to(previous_position), delta)
+		red_team[i].challenge_cooldown = maxf(0.0, red_team[i].challenge_cooldown - delta)
 		if i == nearest_index and possession_side == -1 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
@@ -818,8 +820,9 @@ func _resolve_ball_challenges(_delta: float) -> void:
 func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 	for i in range(red_team.size()):
 		var defender: PlayerAgentData = red_team[i]
-		if defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
 			continue
+		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
 		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
@@ -837,8 +840,9 @@ func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
 func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	for i in range(blue_team.size()):
 		var defender: PlayerAgentData = blue_team[i]
-		if defender.position.distance_to(carrier.position) >= 22.0:
+		if defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 22.0:
 			continue
+		defender.challenge_cooldown = 0.55
 		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
 		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
 		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
