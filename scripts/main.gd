@@ -355,7 +355,7 @@ func _update_user_player(delta: float) -> void:
 		movement = wasd.normalized()
 
 	var lb := _key_down(KEY_Q) or (controller and _pad_button(pad, JOY_BUTTON_LEFT_SHOULDER))
-	var rb := _key_down(KEY_E)
+	var rb := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
 	var lt := _key_down(KEY_CTRL) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.35)
 	var rt := _key_down(KEY_SHIFT) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.35)
 	is_jockeying = lt and possession_side != 0
@@ -399,7 +399,7 @@ func _update_user_player(delta: float) -> void:
 	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
 	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
 	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
-	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
+	if switch_just_pressed and not (a_pressed or b_pressed or x_pressed or y_pressed) and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
