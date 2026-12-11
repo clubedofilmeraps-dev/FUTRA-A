@@ -146,7 +146,9 @@ func _make_button(caption: String, primary: bool) -> Button:
 func _toggle_controls() -> void:
 	controls_panel.visible = not controls_panel.visible
 	if controls_panel.visible:
-		controls_panel.get_child(0).get_child(2).grab_focus()
+		var close_button := controls_panel.get_child(0).get_child(2) as Button
+		if close_button != null:
+			close_button.grab_focus()
 	else:
 		play_button.grab_focus()
 
