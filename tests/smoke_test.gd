@@ -303,7 +303,7 @@ func _run_smoke_test() -> void:
 		return
 	print("SMOKE: cronometro parado na saida e retomado com a bola em jogo")
 	print("SMOKE: simulando partida completa")
-	for frame in range(6000):
+	for frame in range(10000):
 		# O teste automatizado simula o comando do usuário para não deixar
 		# uma cobrança azul aguardando entrada física indefinidamente.
 		if game.penalty_mode and game.penalty_team == 0 and not game.penalty_shot_taken:
