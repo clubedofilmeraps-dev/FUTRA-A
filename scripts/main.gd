@@ -316,8 +316,9 @@ func _update_user_keeper(delta: float) -> void:
 	if blue_keeper_has_ball:
 		var pass_pressed := _key_just_pressed(KEY_J) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_A))
 		var clear_pressed := _key_just_pressed(KEY_I) or _key_just_pressed(KEY_K) or (controller and (_pad_button_just_pressed(pad, JOY_BUTTON_B) or _pad_button_just_pressed(pad, JOY_BUTTON_X)))
+		var driven_distribution := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
 		if pass_pressed or clear_pressed:
-			_distribute_blue_keeper_ball(clear_pressed, rb)
+			_distribute_blue_keeper_ball(clear_pressed, driven_distribution)
 
 func _distribute_blue_keeper_ball(clear_ball: bool, driven: bool = false) -> void:
 	if not blue_keeper_has_ball:
