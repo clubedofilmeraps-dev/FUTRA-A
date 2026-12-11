@@ -498,49 +498,69 @@ func _shoot_ball(style: String, power: float = 1.0, curve: bool = false, chip: b
 	match_message = style + "!"
 
 func _pass_to_teammate(pass_mode: int = 0) -> void:
-	blue_passes += 1
-	var target := user_player.position + facing * 150.0
 	var target_index := -1
 	var best_score := -INF
+	var target := user_player.position + facing * 130.0
+	var attack_direction := _blue_attack_direction()
 	for i in range(blue_team.size()):
-		var teammate: PlayerAgentData = blue_team[i]
-		if teammate.sent_off:
+		var receiver: PlayerAgentData = blue_team[i]
+		if receiver.sent_off:
 			continue
-		var offset: Vector2 = teammate.position - user_player.position
+		var offset: Vector2 = receiver.position - user_player.position
 		var distance := offset.length()
-		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
-		var alignment := facing.dot(offset.normalized()) if distance > 0.001 else -1.0
-		var score := alignment * 105.0 - absf(distance - 205.0) * 0.28 + forward_gain * 0.20 - maxf(0.0, 0.45 - alignment) * 100.0
-		if pass_mode == 1 or pass_mode == 3 or pass_mode == 5:
-			score += forward_gain * 0.8 - absf(distance - 280.0) * 0.15
-		if distance > 42.0 and score > best_score:
+		if distance < 48.0 or distance > 560.0:
+			continue
+		var direction := offset / maxf(distance, 0.001)
+		var alignment := facing.normalized().dot(direction)
+		var forward := offset.dot(attack_direction)
+		var lane_space := _nearest_opponent_distance(receiver.position)
+		var score := alignment * 125.0
+		score -= absf(distance - (245.0 if pass_mode in [1, 3, 5] else 155.0)) * 0.22
+		score += clampf(forward, -180.0, 260.0) * (0.24 if pass_mode in [1, 3, 5] else 0.10)
+		score += clampf(lane_space, 0.0, 150.0) * 0.22
+		if pass_mode in [1, 3, 5] and forward <= 12.0:
+			score -= 85.0
+		if pass_mode == 0 and alignment < -0.15:
+			score -= 65.0
+		# A prioridade é sempre encontrar um companheiro, mesmo quando o
+		# jogador está virado para longe dele: o passe pode corrigir a direção.
+		if score > best_score:
 			best_score = score
 			target_index = i
-			target = teammate.position
+			target = receiver.position
+	if target_index < 0:
+		# Plano B: passe seguro para o companheiro disponível mais próximo.
+		var nearest := INF
+		for i in range(blue_team.size()):
+			var receiver: PlayerAgentData = blue_team[i]
+			if receiver.sent_off:
+				continue
+			var distance := user_player.position.distance_to(receiver.position)
+			if distance < nearest:
+				nearest = distance
+				target_index = i
+				target = receiver.position
 	if target_index >= 0:
-		var receiver_position: Vector2 = blue_team[target_index].position
-		if offside_exempt_team != 0 and _is_offside(receiver_position, ball_position, blue_attacks_right):
+		var receiver: PlayerAgentData = blue_team[target_index]
+		var receiver_position: Vector2 = receiver.position
+		if offside_exempt_team != 0 and _is_offside(receiver_position, ball_position, blue_attacks_right) and pass_mode in [1, 3, 5]:
 			_award_offside(true, receiver_position)
 			return
 		offside_exempt_team = -1
-		if pass_mode == 1 or pass_mode == 3 or pass_mode == 5:
-			target = _clamp_player(receiver_position + blue_team[target_index].velocity * 0.35)
+		if pass_mode in [1, 3, 5]:
+			target = _clamp_player(receiver_position + receiver.velocity * 0.18)
 	var direction := (target - ball_position).normalized()
 	if direction.length_squared() < 0.001:
-		direction = facing
+		direction = facing.normalized()
 	var pass_attribute: float = user_player.short_passing
 	match pass_mode:
 		1, 3, 5:
 			pass_attribute = (user_player.long_passing + user_player.vision) * 0.5
-		2:
-			pass_attribute = user_player.short_passing
 		4:
 			pass_attribute = (user_player.curve + user_player.vision + user_player.short_passing) / 3.0
-		_:
-			pass_attribute = user_player.short_passing
 	var pass_quality: float = user_player.technical_factor(pass_attribute)
-	var speed := PASS_SPEED * (0.92 + pass_quality * 0.08)
-	var pass_error := clampf((1.0 - pass_quality) * 0.10, 0.0, 0.10)
+	var speed := PASS_SPEED * (0.96 + pass_quality * 0.04)
+	var pass_error := clampf((1.0 - pass_quality) * 0.035, 0.0, 0.035)
 	if pass_error > 0.001:
 		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
@@ -551,20 +571,19 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			speed = DRIVEN_PASS_SPEED
 			last_pass_style = "PASSE RASTEIRO FORTE"
 		3:
-			speed = PASS_SPEED * 0.82
-			direction.y -= 0.10
+			speed = PASS_SPEED * 0.88
 			last_pass_style = "PASSE ALTO / LANÇAMENTO"
 		4:
-			speed = PASS_SPEED * 0.92
-			direction = direction.rotated(0.12 if facing.y <= 0.0 else -0.12)
+			speed = PASS_SPEED * 0.94
+			direction = direction.rotated(0.07 if facing.y <= 0.0 else -0.07)
 			last_pass_style = "PASSE DE EFEITO / TRIVELA"
 		5:
-			speed = DRIVEN_PASS_SPEED * 1.08
+			speed = DRIVEN_PASS_SPEED * 1.04
 			last_pass_style = "ENFIADA FORTE"
 		_:
 			last_pass_style = "PASSE CURTO"
-	_release_ball(direction.normalized() * speed, 165.0 if pass_mode == 3 else 0.0, 58.0 * (-1.0 if facing.y <= 0.0 else 1.0) if pass_mode == 4 else 0.0)
-	match_message = last_pass_style + "!"
+	_release_ball(direction.normalized() * speed, 150.0 if pass_mode == 3 else 0.0, 34.0 * (-1.0 if facing.y <= 0.0 else 1.0) if pass_mode == 4 else 0.0)
+	match_message = last_pass_style + (" PARA COMPANHEIRO" if target_index >= 0 else " PARA FRENTE")
 
 func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	tackle_cooldown = 0.92 if is_slide and hard else (0.72 if is_slide else (0.62 if hard else 0.42))
