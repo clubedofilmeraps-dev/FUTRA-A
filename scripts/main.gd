@@ -80,6 +80,9 @@ var blue_passes := 0
 var red_passes := 0
 var blue_tackles := 0
 var red_tackles := 0
+var fouls_blue := 0
+var fouls_red := 0
+var free_kicks := 0
 var blue_saves := 0
 var red_saves := 0
 var blue_possession_time := 0.0
@@ -190,6 +193,9 @@ func _restart_match() -> void:
 	red_passes = 0
 	blue_tackles = 0
 	red_tackles = 0
+	fouls_blue = 0
+	fouls_red = 0
+	free_kicks = 0
 	blue_saves = 0
 	red_saves = 0
 	blue_possession_time = 0.0
@@ -199,7 +205,7 @@ func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
 	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 	var red_percent := 100 - blue_percent
-	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d | Impedimentos %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks, offsides]
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d | Impedimentos %d | Faltas %d-%d | Tiros livres %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks, offsides, fouls_blue, fouls_red, free_kicks]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
@@ -426,7 +432,6 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	match_message = last_pass_style + "!"
 
 func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
-	blue_tackles += 1
 	tackle_cooldown = 0.92 if is_slide and hard else (0.72 if is_slide else (0.62 if hard else 0.42))
 	if is_slide:
 		slide_timer = 0.42 if hard else 0.32
@@ -461,12 +466,22 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 	if best_distance > reach * 0.78:
 		success_chance -= 0.12
 	if ball_is_playable and randf() <= clampf(success_chance, 0.08, 0.88):
+		blue_tackles += 1
 		_set_possession(0, -1)
 		ball_position = user_player.position + facing * 20.0
 		match_message = "DESARME LIMPO!" if not is_slide else "CARRINHO: BOLA RECUPERADA!"
 		if is_slide:
 			user_player.position = _clamp_player(user_player.position + facing * 14.0)
 	else:
+		var foul_chance := 0.025 + (0.07 if is_slide else 0.0) + (0.09 if hard else 0.0)
+		if timing_alignment < -0.25:
+			foul_chance += 0.16
+		if best_distance > reach * 0.85:
+			foul_chance += 0.05
+		if randf() < clampf(foul_chance, 0.02, 0.42):
+			fouls_blue += 1
+			_award_free_kick(1, red_team[best_index].position, "FALTA! TIRO LIVRE VERMELHO")
+			return
 		if best_distance < reach * 0.72 and randf() < 0.72:
 			_set_possession(-1, -1)
 			ball_position = (user_player.position + red_team[best_index].position) * 0.5
@@ -556,7 +571,7 @@ func _update_opponents(delta: float) -> void:
 		red_team[i].position = TeamMovement.move_player(previous_position, target, move_speed, delta, field_rect, PLAYER_RADIUS)
 		red_team[i].velocity = (red_team[i].position - previous_position) / maxf(delta, 0.0001)
 		_update_ai_stamina(red_team[i], red_team[i].position.distance_to(previous_position), delta)
-		if i == nearest_index and possession_side != 2 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
+		if i == nearest_index and possession_side == -1 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
 			ball_position = red_team[i].position + red_carrier_facing * 21.0
@@ -786,21 +801,12 @@ func _update_ball(delta: float) -> void:
 
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
-		for i in range(red_team.size()):
-			var opponent = red_team[i]
-			var contact_distance: float = opponent.position.distance_to(user_player.position)
-			if contact_distance < 23.0:
-				var defensive_skill: float = (opponent.standing_tackle + opponent.defensive_awareness + opponent.aggression) / 3.0
-				var ball_protection: float = (user_player.ball_control + user_player.composure + user_player.strength) / 3.0
-				var steal_chance: float = clampf(0.30 + (defensive_skill - ball_protection) / 180.0, 0.12, 0.48)
-				if randf() <= steal_chance:
-					red_tackles += 1
-					_set_possession(-1, -1)
-					ball_position = (user_player.position + opponent.position) * 0.5
-					ball_velocity = (opponent.position - user_player.position).normalized() * 105.0
-					match_message = "DISPUTA FÍSICA: BOLA DIVIDIDA!"
-					return
+		_resolve_red_carrier_challenge(user_player)
+	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
+		_resolve_red_carrier_challenge(blue_team[possession_index])
 	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+		if _resolve_blue_carrier_challenge(red_team[possession_index]):
+			return
 		if user_player.position.distance_to(red_team[possession_index].position) < 22.0 and tackle_cooldown <= 0.0:
 			var pressure := (user_player.position - red_team[possession_index].position).normalized()
 			if pressure.dot(facing) > 0.55 and is_containing:
@@ -808,6 +814,45 @@ func _resolve_ball_challenges(_delta: float) -> void:
 				ball_position = red_team[possession_index].position
 				ball_velocity = pressure * 90.0
 				match_message = "PRESSÃO: BOLA SOLTA!"
+
+func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
+	for i in range(red_team.size()):
+		var defender: PlayerAgentData = red_team[i]
+		if defender.position.distance_to(carrier.position) >= 22.0:
+			continue
+		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
+		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
+		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
+		if randf() < foul_chance:
+			fouls_red += 1
+			_award_free_kick(0, carrier.position, "FALTA! TIRO LIVRE AZUL")
+			return
+		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
+		if randf() < tackle_chance:
+			red_tackles += 1
+			_set_possession(2, i)
+			match_message = "ADVERSARIO DESARMA!"
+			return
+
+func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
+	for i in range(blue_team.size()):
+		var defender: PlayerAgentData = blue_team[i]
+		if defender.position.distance_to(carrier.position) >= 22.0:
+			continue
+		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
+		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
+		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
+		if randf() < foul_chance:
+			fouls_blue += 1
+			_award_free_kick(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO")
+			return true
+		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
+		if randf() < tackle_chance:
+			blue_tackles += 1
+			_set_possession(1, i)
+			match_message = "SEU TIME DESARMA!"
+			return true
+	return false
 
 func _handle_out_of_play(out_type: String) -> void:
 	var decision := MatchRules.restart_decision(out_type, last_touch_team)
@@ -890,6 +935,12 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
 	offside_exempt_team = -1
 	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
+
+func _award_free_kick(restart_team: int, foul_position: Vector2, message: String) -> void:
+	free_kicks += 1
+	_give_restart_possession(restart_team, _clamp_player(foul_position))
+	offside_exempt_team = -1
+	match_message = message
 
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
