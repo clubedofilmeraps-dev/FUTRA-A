@@ -812,11 +812,20 @@ func _update_goalkeepers(delta: float) -> void:
 	blue_target_y = lerpf(center_y, blue_target_y, clampf(blue_keeper.gk_positioning / 90.0, 0.55, 1.0))
 	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
 	red_target_y = lerpf(center_y, red_target_y, clampf(red_keeper.gk_positioning / 90.0, 0.55, 1.0))
-	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, blue_keeper.effective_speed(KEEPER_SPEED * (0.80 + blue_keeper.gk_positioning / 250.0)) * delta)
+	# O goleiro acompanha profundidade e largura do ataque sem abandonar a área.
+	var blue_step_out := clampf((field_rect.position.x + 360.0 - ball_position.x) * 0.10, 0.0, 34.0)
+	var red_step_out := clampf((ball_position.x - (field_rect.end.x - 360.0)) * 0.10, 0.0, 34.0)
+	var blue_target_x := field_rect.position.x + 25.0 + blue_step_out
+	var red_target_x := field_rect.end.x - 25.0 - red_step_out
+	var keeper_speed_blue := blue_keeper.effective_speed(KEEPER_SPEED * (0.80 + blue_keeper.gk_positioning / 250.0))
+	var keeper_speed_red := red_keeper.effective_speed(KEEPER_SPEED * (0.80 + red_keeper.gk_positioning / 250.0))
+	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
+	blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
 	if keeper_rushing:
 		var rush_target := ball_position + Vector2(24.0, 0.0)
 		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
-	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, red_keeper.effective_speed(KEEPER_SPEED * (0.80 + red_keeper.gk_positioning / 250.0)) * delta)
+	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, keeper_speed_red * delta)
+	red_keeper.position.x = move_toward(red_keeper.position.x, red_target_x, keeper_speed_red * delta * 0.65)
 	if possession_side == -1 and ball_height < 34.0 and ball_velocity.x < 0.0 and blue_keeper.position.distance_to(ball_position) < _keeper_save_reach(blue_keeper):
 		_keeper_attempt_save(blue_keeper, true)
 	elif possession_side == -1 and ball_height < 34.0 and ball_velocity.x > 0.0 and red_keeper.position.distance_to(ball_position) < _keeper_save_reach(red_keeper):
