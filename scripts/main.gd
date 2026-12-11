@@ -198,6 +198,7 @@ func _process(delta: float) -> void:
 				_update_opponents(delta)
 				_update_goalkeepers(delta)
 				_update_ball(delta)
+				_resolve_ball_reception()
 				_resolve_ball_challenges(delta)
 				if not penalty_mode:
 					_resolve_player_spacing(delta)
@@ -499,11 +500,13 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 	var best_score := -INF
 	for i in range(blue_team.size()):
 		var teammate: PlayerAgentData = blue_team[i]
+		if teammate.sent_off:
+			continue
 		var offset: Vector2 = teammate.position - user_player.position
 		var distance := offset.length()
 		var forward_gain := offset.x * signf(facing.x) if absf(facing.x) > 0.35 else -absf(offset.y)
 		var alignment := facing.dot(offset.normalized()) if distance > 0.001 else -1.0
-		var score := alignment * 90.0 - absf(distance - 180.0) * 0.35 + forward_gain * 0.25
+		var score := alignment * 105.0 - absf(distance - 205.0) * 0.28 + forward_gain * 0.20 - maxf(0.0, 0.45 - alignment) * 100.0
 		if pass_mode == 1 or pass_mode == 3 or pass_mode == 5:
 			score += forward_gain * 0.8 - absf(distance - 280.0) * 0.15
 		if distance > 42.0 and score > best_score:
@@ -532,8 +535,8 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 		_:
 			pass_attribute = user_player.short_passing
 	var pass_quality: float = user_player.technical_factor(pass_attribute)
-	var speed := PASS_SPEED * pass_quality
-	var pass_error := clampf((1.0 - pass_quality) * 0.16, 0.0, 0.16)
+	var speed := PASS_SPEED * (0.92 + pass_quality * 0.08)
+	var pass_error := clampf((1.0 - pass_quality) * 0.10, 0.0, 0.10)
 	if pass_error > 0.001:
 		direction = direction.rotated(randf_range(-pass_error, pass_error))
 	match pass_mode:
@@ -1082,6 +1085,63 @@ func _update_ball(delta: float) -> void:
 		ball_velocity += ball_velocity.orthogonal().normalized() * ball_curve * delta
 		ball_curve = move_toward(ball_curve, 0.0, 24.0 * delta)
 
+func _resolve_ball_reception() -> void:
+	if possession_side != -1 or ball_height > 18.0 or blue_keeper_has_ball or red_keeper_has_ball:
+		return
+	var ball_speed := ball_velocity.length()
+	var best_distance := INF
+	var best_player: PlayerAgentData = null
+	var best_side := -1
+	var best_index := -1
+	var control_radius := 24.0
+	var user_distance := user_player.position.distance_to(ball_position)
+	if user_distance < control_radius + user_player.ball_control * 0.10 and user_distance < best_distance:
+		best_distance = user_distance
+		best_player = user_player
+		best_side = 0
+		best_index = -1
+	for i in range(blue_team.size()):
+		var player: PlayerAgentData = blue_team[i]
+		if player.sent_off:
+			continue
+		var distance := player.position.distance_to(ball_position)
+		var reach := control_radius + player.ball_control * 0.10
+		if distance < reach and distance < best_distance:
+			best_distance = distance
+			best_player = player
+			best_side = 1
+			best_index = i
+	for i in range(red_team.size()):
+		var player: PlayerAgentData = red_team[i]
+		if player.sent_off:
+			continue
+		var distance := player.position.distance_to(ball_position)
+		var reach := control_radius + player.ball_control * 0.10
+		if distance < reach and distance < best_distance:
+			best_distance = distance
+			best_player = player
+			best_side = 2
+			best_index = i
+	if best_player == null:
+		return
+	var control_quality := best_player.technical_factor((best_player.ball_control + best_player.reactions + best_player.balance) / 3.0)
+	var max_control_speed := 250.0 + control_quality * 250.0
+	if ball_speed > max_control_speed:
+		# Domínio imperfeito: o atleta amortece a bola em vez de simplesmente ignorá-la.
+		var touch_factor := clampf(0.22 + control_quality * 0.38, 0.22, 0.60)
+		ball_velocity *= touch_factor
+		ball_position = best_player.position + (ball_position - best_player.position).normalized() * (PLAYER_RADIUS + BALL_RADIUS + 1.0)
+		return
+	if best_distance <= control_radius + 5.0:
+		_set_possession(best_side, best_index)
+		if best_side == 0:
+			facing = ball_velocity.normalized() if ball_speed > 15.0 else facing
+		elif best_side == 1:
+			blue_carrier_facing = ball_velocity.normalized() if ball_speed > 15.0 else blue_carrier_facing
+		else:
+			red_carrier_facing = ball_velocity.normalized() if ball_speed > 15.0 else red_carrier_facing
+		match_message = "DOMÍNIO!" if best_side == 0 else ("SEU TIME DOMINA" if best_side == 1 else "ADVERSÁRIO DOMINA")
+
 func _resolve_ball_challenges(_delta: float) -> void:
 	if possession_side == 0:
 		_resolve_red_carrier_challenge(user_player)
@@ -1165,11 +1225,33 @@ func _handle_out_of_play(out_type: String) -> void:
 			restart_position.x = field_rect.position.x + 72.0 if out_type == "left_goal_line" else field_rect.end.x - 72.0
 			restart_position.y = center.y
 
-	_give_restart_possession(restart_team, restart_position)
+	_give_restart_possession(restart_team, restart_position, restart_kind)
 	offside_exempt_team = restart_team if restart_kind == "THROW_IN" or restart_kind == "CORNER" or restart_kind == "GOAL_KICK" else -1
 	match_message = ("LATERAL" if restart_kind == "THROW_IN" else ("ESCANTEIO" if restart_kind == "CORNER" else "TIRO DE META")) + (" AZUL" if restart_team == 0 else " VERMELHO")
 
-func _give_restart_possession(restart_team: int, restart_position: Vector2) -> void:
+func _give_restart_possession(restart_team: int, restart_position: Vector2, restart_kind: String = "") -> void:
+	if restart_kind == "GOAL_KICK":
+		var defending_left := restart_position.x < field_rect.get_center().x
+		if restart_team == 0:
+			var own_goal_x := field_rect.position.x if blue_attacks_right else field_rect.end.x
+			blue_keeper.position = Vector2(own_goal_x + (72.0 if blue_attacks_right else -72.0), field_rect.get_center().y)
+			blue_keeper.stop()
+			blue_keeper_has_ball = true
+			red_keeper_has_ball = false
+		else:
+			var own_goal_x := field_rect.end.x if blue_attacks_right else field_rect.position.x
+			red_keeper.position = Vector2(own_goal_x - (72.0 if blue_attacks_right else -72.0), field_rect.get_center().y)
+			red_keeper.stop()
+			red_keeper_has_ball = true
+			blue_keeper_has_ball = false
+		keeper_hold_timer = 0.0
+		possession_side = -1
+		possession_index = -1
+		ball_position = blue_keeper.position if restart_team == 0 else red_keeper.position
+		ball_velocity = Vector2.ZERO
+		ball_height = 0.0
+		ball_vertical_velocity = 0.0
+		return
 	if restart_team == 0:
 		var nearest_blue := -1
 		var nearest_distance := user_player.position.distance_squared_to(restart_position)
