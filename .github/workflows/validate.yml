@@ -30,6 +30,6 @@ jobs:
       - name: Testar nova base 11 contra 11
         run: godot --headless --path . --script res://tests/prototype_smoke_test.gd --quit-after 30
 
-      - name: Testar estrutura e acoes basicas da partida
+      - name: Testar integracao da versao 0.2\n        run: godot --headless --path . --script res://tests/version_smoke_test.gd --quit-after 30\n\n      - name: Testar estrutura e acoes basicas da partida
         timeout-minutes: 1
         run: godot --headless --path . --script res://tests/smoke_test.gd --quit-after 120
