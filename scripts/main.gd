@@ -545,7 +545,7 @@ func _teammate_make_decision(index: int) -> void:
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := _nearest_opponent_distance(carrier.position)
 	if distance_to_goal < 340.0 and pressure > 42.0:
-		var shot_direction := (goal - carrier.position).normalized()
+		var shot_direction: Vector2 = (goal - carrier.position).normalized()
 		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
 		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.19, 0.0, 0.19)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
@@ -566,7 +566,7 @@ func _teammate_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = blue_team[target_index].position
-		var pass_direction := (target_position - carrier.position).normalized()
+		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.13
 		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
@@ -585,7 +585,7 @@ func _opponent_make_decision(index: int) -> void:
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := user_player.position.distance_to(carrier.position)
 	if distance_to_goal < 410.0 or pressure < 58.0:
-		var shot_direction := (goal - carrier.position).normalized()
+		var shot_direction: Vector2 = (goal - carrier.position).normalized()
 		var shot_skill: float = (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
 		var shot_error: float = clampf((1.0 - carrier.technical_factor(shot_skill)) * 0.22, 0.0, 0.22)
 		shot_direction = shot_direction.rotated(randf_range(-shot_error, shot_error))
@@ -607,7 +607,7 @@ func _opponent_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = red_team[target_index].position
-		var pass_direction := (target_position - carrier.position).normalized()
+		var pass_direction: Vector2 = (target_position - carrier.position).normalized()
 		var pass_skill: float = (carrier.short_passing + carrier.vision) * 0.5
 		var pass_error: float = (1.0 - carrier.technical_factor(pass_skill)) * 0.15
 		pass_direction = pass_direction.rotated(randf_range(-pass_error, pass_error))
