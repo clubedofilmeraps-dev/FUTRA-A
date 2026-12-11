@@ -42,6 +42,24 @@ func _run_smoke_test() -> void:
 	if game.possession_side != 0 or game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
 		_fail("pontape inicial azul nao foi configurado no centro")
 		return
+	game._begin_second_half()
+	if game.blue_attacks_right or not game.halftime_done or game.possession_side != 2:
+		_fail("intervalo nao inverteu os lados nem concedeu a saida ao vermelho")
+		return
+	var second_half_left_corner := MatchRules.restart_decision("left_goal_line", 0, false)
+	var second_half_right_corner := MatchRules.restart_decision("right_goal_line", 1, false)
+	if second_half_left_corner["team"] != 1 or second_half_left_corner["kind"] != "CORNER":
+		_fail("escanteio do segundo tempo na linha esquerda incorreto")
+		return
+	if second_half_right_corner["team"] != 0 or second_half_right_corner["kind"] != "CORNER":
+		_fail("escanteio do segundo tempo na linha direita incorreto")
+		return
+	game.ball_position = Vector2(game.field_rect.position.x - 10.0, game.field_rect.get_center().y)
+	game._check_goal()
+	if game.blue_score != 1 or game.possession_side != 2:
+		_fail("gol azul no segundo tempo nao foi computado corretamente")
+		return
+	game._restart_match()
 	var field := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
 	var throw_decision := MatchRules.restart_decision("touchline", 0)
 	var left_goal_decision := MatchRules.restart_decision("left_goal_line", 0)
@@ -135,10 +153,26 @@ func _run_smoke_test() -> void:
 	game.blue_score = 2
 	game.red_score = 1
 	game._restart_match()
+	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0 or game.blue_attacks_right or game.halftime_done:
+		_fail("reinicio nao restaurou primeiro tempo e lado inicial")
+		return
 	if game.blue_score != 0 or game.red_score != 0 or game.match_time != 0.0:
 		_fail("reinicio nao zerou placar e cronometro")
 		return
 	print("SMOKE: reinicio confirmado")
+	var keeper_reach_before: float = game._keeper_save_reach(game.red_keeper)
+	game.red_keeper.gk_diving = 99.0
+	var keeper_reach_after: float = game._keeper_save_reach(game.red_keeper)
+	if keeper_reach_after <= keeper_reach_before:
+		_fail("atributo de mergulho nao aumenta alcance do goleiro")
+		return
+	game.possession_side = -1
+	game.ball_position = Vector2(game.field_rect.end.x - 90.0, game.field_rect.get_center().y)
+	game.red_keeper.position.x = game.field_rect.end.x - 25.0
+	game._update_goalkeepers(0.5)
+	if game.red_keeper.position.x >= game.field_rect.end.x - 25.0:
+		_fail("goleiro nao ajustou profundidade em aproximacao adversaria")
+		return
 	game.ball_position = Vector2(game.field_rect.end.x + 10.0, game.field_rect.get_center().y)
 	game.ball_height = 0.0
 	game._check_goal()
@@ -156,8 +190,8 @@ func _run_smoke_test() -> void:
 	for frame in range(5401):
 		game._process(1.0 / 30.0)
 	print("SMOKE: tempo final %.3f | pausado=%s | finalizado=%s" % [game.match_time, str(game.match_paused), str(game.match_finished)])
-	if not game.match_finished or game.match_time < 179.9:
-		_fail("partida nao chegou ao fim apos 180 segundos simulados")
+	if not game.match_finished or game.match_time < 179.9 or not game.halftime_done or game.blue_attacks_right:
+		_fail("partida nao concluiu os dois tempos ou nao trocou de lado")
 		return
 	if game.blue_team.size() != 9 or game.red_team.size() != 10:
 		_fail("elencos foram corrompidos durante a partida")
