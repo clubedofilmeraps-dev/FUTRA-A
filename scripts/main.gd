@@ -190,7 +190,8 @@ func _process(delta: float) -> void:
 				_update_goalkeepers(delta)
 				_update_ball(delta)
 				_resolve_ball_challenges(delta)
-				_resolve_player_spacing(delta)
+				if not penalty_mode:
+					_resolve_player_spacing(delta)
 				_check_goal()
 	queue_redraw()
 	frame_just_pressed_keys.clear()
@@ -1164,6 +1165,12 @@ func _award_penalty(team: int) -> void:
 func _setup_penalty(team: int) -> void:
 	penalty_mode = true
 	penalty_team = team
+	blue_keeper_has_ball = false
+	red_keeper_has_ball = false
+	keeper_hold_timer = 0.0
+	opponent_decision_timer = 0.0
+	teammate_decision_timer = 0.0
+	offside_exempt_team = -1
 	penalty_shot_taken = false
 	penalty_elapsed = 0.0
 	penalty_aim_y = 0.0
