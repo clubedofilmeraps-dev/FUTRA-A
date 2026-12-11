@@ -28,6 +28,9 @@ func _run_smoke_test() -> void:
 	if game.blue_keeper == null or game.red_keeper == null:
 		_fail("goleiros ausentes")
 		return
+	if absf(game.blue_keeper.penalties - game.blue_keeper.gk_penalty_saving) > 0.01:
+		_fail("Penalties do goleiro deve representar defesa de penalti")
+		return
 	var total: int = 1 + game.blue_team.size() + game.red_team.size() + 2
 	if total != 22:
 		_fail("esperados 22 atletas, encontrados %d" % total)
