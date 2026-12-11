@@ -1187,7 +1187,12 @@ func _issue_card(player: PlayerAgentData, is_red_team: bool, severe: bool) -> vo
 		match_message = "CARTAO VERMELHO! JOGADOR EXPULSO"
 		player.stop()
 		player.position = Vector2(-100.0, -100.0)
-		if possession_side == (2 if is_red_team else (0 if player == user_player else 1)):
+		var was_carrier := player == user_player and possession_side == 0
+		if is_red_team and possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+			was_carrier = red_team[possession_index] == player
+		elif not is_red_team and possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
+			was_carrier = blue_team[possession_index] == player
+		if was_carrier:
 			_set_possession(-1, -1)
 	else:
 		if is_red_team:
