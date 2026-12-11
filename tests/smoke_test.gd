@@ -75,6 +75,16 @@ func _run_smoke_test() -> void:
 		_fail("delta alto nao foi limitado para proteger a simulacao")
 		return
 	print("SMOKE: limitacao de delta apos queda de FPS confirmada")
+
+	# Regressao: o motor da partida avanca em unidades fixas de 1/60 s.
+	game._restart_match()
+	game.match_clock_running = true
+	game.match_time = 0.0
+	game._simulate_match_tick(1.0 / 60.0)
+	if absf(game.match_time - (1.0 / 60.0)) > 0.00001:
+		_fail("passo fixo da simulacao nao corresponde a 60 Hz")
+		return
+	print("SMOKE: passo fixo de simulacao 60 Hz confirmado")
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
 	lane_test_player.position = Vector2(200.0, 100.0)
