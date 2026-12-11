@@ -137,6 +137,30 @@ func _run_smoke_test() -> void:
 		_fail("a simulacao nao foi deterministica para a mesma semente e comandos")
 		return
 	print("SMOKE: simulacao deterministica por semente confirmada")
+
+	# Regressao: a bola percorre o campo entre toques e pode escapar do alcance.
+	game._restart_match()
+	game.user_player.velocity = Vector2(180.0, 0.0)
+	game.facing = Vector2.RIGHT
+	game.ball_position = game.user_player.position + Vector2(22.0, 0.0)
+	game.ball_velocity = Vector2.ZERO
+	game.user_player.dribble_touch_timer = 0.0
+	game._update_carrier_touch(game.user_player, game.facing, 1.0 / 60.0)
+	if game.ball_velocity.length() < 1.0:
+		_fail("conducao nao aplicou velocidade a bola")
+		return
+	var ball_before_touch_step: Vector2 = game.ball_position
+	game._update_ball(1.0 / 60.0)
+	if game.ball_position.distance_to(ball_before_touch_step) < 0.1:
+		_fail("bola ficou colada ao jogador em vez de percorrer o campo")
+		return
+	game.ball_position = game.user_player.position + Vector2(50.0, 0.0)
+	game.ball_velocity = Vector2(700.0, 0.0)
+	game._update_ball(1.0 / 60.0)
+	if game.possession_side != -1 or game.ball_velocity.length() < 1.0:
+		_fail("bola fora do alcance nao soltou a posse ou perdeu a velocidade")
+		return
+	print("SMOKE: toques de conducao e perda de posse confirmados")
 	game._restart_match() # Isola os testes de regras que seguem a simulacao longa.
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
