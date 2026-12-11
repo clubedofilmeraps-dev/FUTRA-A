@@ -4,7 +4,7 @@ Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 
 
 ## Estado do protótipo
 
-O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes e defesas). O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
+O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes e defesas). A bola agora gera laterais, escanteios e tiros de meta quando cruza as linhas, respeitando a equipe que tocou por último. O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
 
 Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais. Para goleiros, o atributo `penalties` representa a capacidade de defender cobranças (não de batê-las); internamente, `gk_penalty_saving` mantém essa mesma capacidade para uso na lógica de defesas.
 
@@ -24,7 +24,7 @@ Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como refer
 | Conter | J | A |
 | Desarme em pé | I | B |
 | Carrinho | K | X |
-| Trocar jogador | Tab | LB |
+| Trocar jogador | Tab | Clique no analógico direito (R3) |
 | Pausar/retomar | P | Start |
 | Reiniciar partida | R | — |
 
@@ -43,9 +43,9 @@ Cada compilação bem-sucedida do GitHub Actions publica um artefato chamado `Fu
 
 ## Limitações conhecidas do protótipo
 
-- Ainda não há regras completas de futebol: faltam faltas, impedimento, laterais, escanteios, tiros de meta, cartões e disputa de pênaltis.
+- Ainda faltam regras completas: faltas, impedimento, cartões, substituições, disputa de pênaltis e reposições com animações/posicionamento formal. Laterais, escanteios e tiros de meta já têm atribuição básica de posse, mas ainda não incluem a rotina completa de bola parada.
 - As animações e os visuais ainda são formas 2D simples.
-- A IA tática ainda é básica; o foco atual é validar o ciclo de jogo e os controles.
+- A IA tática ainda é básica; o foco atual é validar o ciclo de jogo e os controles. A formação-base é mantida em memória durante a partida, e o fôlego da IA acompanha o deslocamento em vez de se regenerar continuamente.
 - Não há elenco licenciado nem banco de dados real de jogadores.
 - A compatibilidade e o desempenho precisam ser testados em máquinas reais, especialmente no hardware-alvo de baixo desempenho. A validação automática compila os scripts, carrega a cena, verifica os 22 atletas, passes, finalizações com efeito, placar e reinício, e exige o teste básico antes da exportação Windows. Isso não substitui teste em GPU física. Se o jogo falhar ao abrir, não insista em executar repetidamente; registre se o Windows continua ligado e, se possível, envie o erro do console.
 
