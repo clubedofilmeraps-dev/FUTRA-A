@@ -1244,46 +1244,76 @@ func _resolve_ball_challenges(_delta: float) -> void:
 				match_message = "PRESSÃO: BOLA SOLTA!"
 
 func _resolve_red_carrier_challenge(carrier: PlayerAgentData) -> void:
+	# Apenas o defensor elegivel mais proximo disputa a bola neste instante.
+	var defender_index := -1
+	var best_distance := 34.0
 	for i in range(red_team.size()):
-		var defender: PlayerAgentData = red_team[i]
-		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 30.0:
+		var candidate: PlayerAgentData = red_team[i]
+		if candidate.sent_off or candidate.challenge_cooldown > 0.0:
 			continue
-		defender.challenge_cooldown = 0.55
-		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
-		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
-		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
-		if randf() < foul_chance:
-			fouls_red += 1
-			_issue_card(defender, true, false)
-			_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
-			return
-		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
-		if randf() < tackle_chance:
-			red_tackles += 1
-			_set_possession(2, i)
-			match_message = "ADVERSARIO DESARMA!"
-			return
+		var distance := candidate.position.distance_to(carrier.position)
+		if distance < best_distance:
+			best_distance = distance
+			defender_index = i
+	if defender_index < 0:
+		return
+	var defender: PlayerAgentData = red_team[defender_index]
+	defender.challenge_cooldown = 0.82
+	var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
+	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
+	var ball_access := defender.position.distance_to(ball_position) < 46.0
+	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
+	if randf() < foul_chance:
+		fouls_red += 1
+		_issue_card(defender, true, false)
+		_award_foul(0, carrier.position, "FALTA! TIRO LIVRE AZUL", blue_attacks_right)
+		return
+	var tackle_chance := 0.16 + (0.28 if ball_access else 0.0) + (defensive_skill - ball_protection) / 260.0
+	if randf() < clampf(tackle_chance, 0.10, 0.62):
+		red_tackles += 1
+		_set_possession(2, defender_index)
+		match_message = "ADVERSARIO DESARMA!"
 
 func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
+	# Inclui o atleta controlado; antes ele ficava fora da disputa automática.
+	var defender: PlayerAgentData = null
+	var defender_index := -1
+	var best_distance := 34.0
+	var user_distance := user_player.position.distance_to(carrier.position)
+	if not user_player.sent_off and user_player.challenge_cooldown <= 0.0 and user_distance < best_distance:
+		best_distance = user_distance
+		defender = user_player
 	for i in range(blue_team.size()):
-		var defender: PlayerAgentData = blue_team[i]
-		if defender.sent_off or defender.challenge_cooldown > 0.0 or defender.position.distance_to(carrier.position) >= 30.0:
+		var candidate: PlayerAgentData = blue_team[i]
+		if candidate.sent_off or candidate.challenge_cooldown > 0.0:
 			continue
-		defender.challenge_cooldown = 0.55
-		var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
-		var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
-		var foul_chance := clampf(0.02 + defender.aggression / 1200.0 + maxf(0.0, defensive_skill - ball_protection) / 650.0, 0.02, 0.12)
-		if randf() < foul_chance:
-			fouls_blue += 1
-			_issue_card(defender, false, false)
-			_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
-			return true
-		var tackle_chance := clampf(0.18 + (defensive_skill - ball_protection) / 220.0, 0.08, 0.46)
-		if randf() < tackle_chance:
-			blue_tackles += 1
-			_set_possession(1, i)
-			match_message = "SEU TIME DESARMA!"
-			return true
+		var distance := candidate.position.distance_to(carrier.position)
+		if distance < best_distance:
+			best_distance = distance
+			defender = candidate
+			defender_index = i
+	if defender == null:
+		return false
+	defender.challenge_cooldown = 0.82
+	var defensive_skill: float = (defender.standing_tackle + defender.defensive_awareness + defender.aggression) / 3.0
+	var ball_protection: float = (carrier.ball_control + carrier.composure + carrier.strength) / 3.0
+	var ball_access := defender.position.distance_to(ball_position) < 46.0
+	var foul_chance := clampf(0.012 + defender.aggression / 1800.0 + maxf(0.0, defensive_skill - ball_protection) / 1100.0, 0.01, 0.075)
+	if randf() < foul_chance:
+		fouls_blue += 1
+		_issue_card(defender, false, false)
+		_award_foul(1, carrier.position, "FALTA! TIRO LIVRE VERMELHO", not blue_attacks_right)
+		return true
+	var tackle_chance := 0.16 + (0.28 if ball_access else 0.0) + (defensive_skill - ball_protection) / 260.0
+	if randf() < clampf(tackle_chance, 0.10, 0.62):
+		blue_tackles += 1
+		if defender == user_player:
+			_set_possession(0, -1)
+			ball_position = user_player.position + facing * 20.0
+		else:
+			_set_possession(1, defender_index)
+		match_message = "SEU TIME DESARMA!"
+		return true
 	return false
 
 func _handle_out_of_play(out_type: String) -> void:
