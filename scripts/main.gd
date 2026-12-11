@@ -1128,12 +1128,18 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 			keeper_control_mode = true
 			user_player.is_controlled = false
 			user_player.stop()
+			user_player.is_controlled = false
+			user_player.stop()
 		else:
 			red_keeper_has_ball = true
 			blue_keeper_has_ball = false
 			keeper_control_mode = false
+			user_player.is_controlled = true
+			keeper_control_mode = false
 		keeper_hold_timer = 0.0
 		ball_velocity = Vector2.ZERO
+		ball_height = 0.0
+		ball_vertical_velocity = 0.0
 		ball_position = keeper.position + (_blue_attack_direction() if is_blue else _red_attack_direction()) * 18.0
 		match_message = "GOLEIRO AGARRA!" if is_blue else "GOLEIRO ADVERSARIO AGARRA!"
 	else:
@@ -1766,30 +1772,34 @@ func _switch_controlled_player() -> void:
 		facing = user_player.velocity.normalized()
 	match_message = "CONTROLE: JOGADOR MAIS PRÓXIMO"
 
-func _resolve_player_spacing(delta: float) -> void:
-	# Evita que jogadores atravessem uns aos outros; custo baixo para 22 atletas.
-	var all_positions: Array[Vector2] = [user_player.position, blue_keeper.position, red_keeper.position]
+func _resolve_player_spacing(_delta: float) -> void:
+	# Só atletas ativos entram na separação; expulsos permanecem fora do campo.
+	var actors: Array[PlayerAgentData] = []
+	if not user_player.sent_off:
+		actors.append(user_player)
+	actors.append(blue_keeper)
+	actors.append(red_keeper)
 	for athlete in blue_team:
-		all_positions.append(athlete.position)
+		if not athlete.sent_off:
+			actors.append(athlete)
 	for athlete in red_team:
-		all_positions.append(athlete.position)
-	for i in range(all_positions.size()):
-		for j in range(i + 1, all_positions.size()):
-			var offset: Vector2 = all_positions[j] - all_positions[i]
+		if not athlete.sent_off:
+			actors.append(athlete)
+	var positions: Array[Vector2] = []
+	for actor in actors:
+		positions.append(actor.position)
+	for i in range(positions.size()):
+		for j in range(i + 1, positions.size()):
+			var offset: Vector2 = positions[j] - positions[i]
 			var distance := offset.length()
-			if distance < PLAYER_RADIUS * 2.0 + 2.0:
+			var minimum_distance := PLAYER_RADIUS * 2.0 + 2.0
+			if distance < minimum_distance:
 				var separation := offset.normalized() if distance > 0.001 else Vector2.RIGHT.rotated(float(i * 7 + j * 13) * 0.37)
-				var overlap := PLAYER_RADIUS * 2.0 + 2.0 - distance
-				var push := separation * (overlap * 0.5)
-				all_positions[i] -= push
-				all_positions[j] += push
-	user_player.position = _clamp_player(all_positions[0])
-	blue_keeper.position = _clamp_player(all_positions[1])
-	red_keeper.position = _clamp_player(all_positions[2])
-	for i in range(blue_team.size()):
-		blue_team[i].position = _clamp_player(all_positions[i + 3])
-	for i in range(red_team.size()):
-		red_team[i].position = _clamp_player(all_positions[i + 3 + blue_team.size()])
+				var push := separation * ((minimum_distance - distance) * 0.5)
+				positions[i] -= push
+				positions[j] += push
+	for i in range(actors.size()):
+		actors[i].position = _clamp_player(positions[i])
 
 func _clamp_player(position: Vector2) -> Vector2:
 	return Vector2(clampf(position.x, field_rect.position.x + PLAYER_RADIUS, field_rect.end.x - PLAYER_RADIUS), clampf(position.y, field_rect.position.y + PLAYER_RADIUS, field_rect.end.y - PLAYER_RADIUS))
