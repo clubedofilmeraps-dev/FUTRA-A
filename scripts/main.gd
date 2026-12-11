@@ -714,12 +714,12 @@ func _execute_ai_shot(carrier: PlayerAgentData, goal: Vector2, attacking_right: 
 	var error_amount := clampf((1.0 - quality) * 0.22, 0.0, 0.22)
 	direction = direction.rotated(randf_range(-error_amount, error_amount))
 	var shot_speed := KICK_SPEED * power * (0.76 + carrier.technical_factor(carrier.shot_power) * 0.24)
-	if attacking_right:
+	if attacking_blue:
 		blue_shots += 1
 	else:
 		red_shots += 1
 	_release_ball(direction * shot_speed, lift, curve)
-	match_message = ("SEU TIME: " if attacking_right else "ADVERSARIO: ") + style + "!"
+	match_message = ("SEU TIME: " if attacking_blue else "ADVERSARIO: ") + style + "!"
 
 func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, attacking_right: bool) -> void:
 	var offset := receiver_position - carrier.position
@@ -783,12 +783,12 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 			speed = PASS_SPEED * 0.92 * quality
 			curve = 58.0 * (-1.0 if carrier.position.y < field_rect.get_center().y else 1.0)
 			style = "PASSE DE EFEITO"
-	if attacking_right:
+	if attacking_blue:
 		blue_passes += 1
 	else:
 		red_passes += 1
 	_release_ball(direction * speed, lift, curve)
-	match_message = ("SEU TIME: " if attacking_right else "ADVERSARIO: ") + style
+	match_message = ("SEU TIME: " if attacking_blue else "ADVERSARIO: ") + style
 
 func _nearest_blue_distance(position: Vector2) -> float:
 	var nearest := user_player.position.distance_to(position)
@@ -1062,7 +1062,8 @@ func _give_restart_possession(restart_team: int, restart_position: Vector2) -> v
 
 func _is_offside(receiver_position: Vector2, ball_origin: Vector2, attacking_right: bool) -> bool:
 	var defenders: Array[Vector2] = []
-	if attacking_right:
+	var attacking_blue := attacking_right == blue_attacks_right
+	if attacking_blue:
 		for defender in red_team:
 			defenders.append(defender.position)
 		defenders.append(red_keeper.position)
@@ -1077,7 +1078,8 @@ func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	offsides += 1
 	free_kicks += 1
 	offside_exempt_team = -1
-	var defending_team := 1 if attacking_right else 0
+	var attacking_blue := attacking_right == blue_attacks_right
+	var defending_team := 1 if attacking_blue else 0
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
 	match_message = "IMPEDIMENTO! TIRO LIVRE INDIRETO " + ("VERMELHO" if defending_team == 1 else "AZUL")
 
