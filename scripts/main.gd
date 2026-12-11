@@ -472,8 +472,7 @@ func _update_user_player(delta: float) -> void:
 	if possession_side == -1 and user_player.position.distance_to(ball_position) < 29.0 and ball_velocity.length() < maxf(180.0, user_player.reactions * 2.2):
 		_set_possession(0, -1)
 	if possession_side == 0:
-		ball_position = user_player.position + facing * 22.0
-		ball_velocity = Vector2.ZERO
+		_update_carrier_touch(user_player, facing, delta)
 		if a_just_pressed and not lb and not rb and not lt:
 			_pass_to_teammate(0)
 		elif a_just_pressed and rb:
@@ -791,6 +790,7 @@ func _update_teammates(delta: float) -> void:
 		if i == blue_chaser and possession_side == -1 and blue_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < maxf(180.0, blue_team[i].reactions * 2.2):
 			_set_possession(1, i)
 		if possession_side == 1 and possession_index == i:
+			_update_carrier_touch(blue_team[i], blue_carrier_facing, delta)
 			teammate_decision_timer += delta
 			if teammate_decision_timer >= 1.15:
 				_teammate_make_decision(i)
@@ -838,7 +838,7 @@ func _update_opponents(delta: float) -> void:
 		if i == nearest_index and possession_side == -1 and red_team[i].position.distance_to(ball_position) < 25.0 and ball_velocity.length() < 230.0:
 			_set_possession(2, i)
 		if possession_side == 2 and possession_index == i:
-			ball_position = red_team[i].position + red_carrier_facing * 21.0
+			_update_carrier_touch(red_team[i], red_carrier_facing, delta)
 			opponent_decision_timer += delta
 			if not match_clock_running and opponent_decision_timer >= 0.35:
 				match_clock_running = true
@@ -1236,6 +1236,50 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 		ball_position = keeper.position + away_direction * 24.0
 		match_message = "GOLEIRO ESPALMA!" if is_blue else "GOLEIRO ADVERSARIO ESPALMA!"
 
+func _update_carrier_touch(carrier: PlayerAgentData, direction: Vector2, delta: float) -> void:
+	if carrier == null:
+		return
+	var heading := direction.normalized() if direction.length_squared() > 0.001 else Vector2.RIGHT
+	carrier.dribble_touch_timer = maxf(0.0, carrier.dribble_touch_timer - delta)
+	var carrier_speed := carrier.velocity.length()
+	if carrier_speed < 28.0:
+		# Ao desacelerar, a bola perde velocidade por atrito e fica jogável perto do pé.
+		ball_velocity = ball_velocity.move_toward(Vector2.ZERO, BALL_FRICTION * 1.8 * delta)
+		return
+	if carrier.dribble_touch_timer > 0.0:
+		return
+
+	# Cada toque projeta a bola para a passada seguinte; ela percorre o espaço
+	# livre entre toques em vez de ser reposicionada a cada frame.
+	var movement_direction := carrier.velocity.normalized()
+	var touch_direction := (heading * 0.62 + movement_direction * 0.38).normalized()
+	var sprint_extension := clampf((carrier_speed - 190.0) / 45.0, 0.0, 5.0)
+	var touch_distance := PLAYER_RADIUS + BALL_RADIUS + 4.0 + sprint_extension
+	var touch_target := carrier.position + touch_direction * touch_distance
+	var to_target := touch_target - ball_position
+	if to_target.length() > 52.0:
+		# Um toque de recuperação ainda é possível se a bola não escapou do alcance.
+		ball_position = carrier.position + touch_direction * (PLAYER_RADIUS + BALL_RADIUS + 2.0)
+		to_target = touch_target - ball_position
+	var control_quality := carrier.technical_factor((carrier.ball_control + carrier.dribbling + carrier.agility) / 3.0)
+	var touch_speed := clampf(carrier_speed * (0.55 + control_quality * 0.15), 90.0, 220.0)
+	if to_target.length_squared() > 0.1:
+		ball_velocity = to_target.normalized() * touch_speed + carrier.velocity * 0.10
+	else:
+		ball_velocity = carrier.velocity * 0.45
+	carrier.dribble_touch_timer = clampf(0.23 - carrier.dribbling * 0.00065, 0.14, 0.21)
+
+func _drop_carrier_possession() -> void:
+	if possession_side == 0 or possession_side == 1:
+		last_touch_team = 0
+	elif possession_side == 2:
+		last_touch_team = 1
+	possession_side = -1
+	possession_index = -1
+	opponent_decision_timer = 0.0
+	teammate_decision_timer = 0.0
+	match_message = "BOLA ESCAPA DO PÉ"
+
 func _update_ball(delta: float) -> void:
 	if blue_keeper_has_ball:
 		ball_position = blue_keeper.position + _blue_attack_direction() * 18.0
@@ -1245,18 +1289,7 @@ func _update_ball(delta: float) -> void:
 		ball_position = red_keeper.position + _red_attack_direction() * 18.0
 		ball_velocity = Vector2.ZERO
 		return
-	if possession_side == 0:
-		ball_position = user_player.position + facing * 22.0
-		ball_velocity = Vector2.ZERO
-		return
-	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
-		ball_position = blue_team[possession_index].position + blue_carrier_facing * 22.0
-		ball_velocity = Vector2.ZERO
-		return
-	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
-		ball_position = red_team[possession_index].position + red_carrier_facing * 22.0
-		ball_velocity = Vector2.ZERO
-		return
+
 	var physics_state := BallPhysics.integrate(
 		ball_position, ball_velocity, ball_height, ball_vertical_velocity,
 		delta, field_rect, BALL_RADIUS, GOAL_HALF_WIDTH, BALL_FRICTION
@@ -1272,6 +1305,17 @@ func _update_ball(delta: float) -> void:
 	if absf(ball_curve) > 0.1 and ball_velocity.length_squared() > 1.0:
 		ball_velocity += ball_velocity.orthogonal().normalized() * ball_curve * delta
 		ball_curve = move_toward(ball_curve, 0.0, 24.0 * delta)
+
+	# A posse só permanece se o atleta ainda consegue alcançar a bola.
+	var carrier: PlayerAgentData = null
+	if possession_side == 0:
+		carrier = user_player
+	elif possession_side == 1 and possession_index >= 0 and possession_index < blue_team.size():
+		carrier = blue_team[possession_index]
+	elif possession_side == 2 and possession_index >= 0 and possession_index < red_team.size():
+		carrier = red_team[possession_index]
+	if carrier != null and ball_height < 18.0 and carrier.position.distance_to(ball_position) > 58.0:
+		_drop_carrier_possession()
 
 func _resolve_ball_reception() -> void:
 	if possession_side != -1 or ball_height > 18.0 or blue_keeper_has_ball or red_keeper_has_ball:
@@ -1777,6 +1821,12 @@ func _set_possession(side: int, index: int) -> void:
 	ball_curve = 0.0
 	possession_side = side
 	possession_index = index
+	if side == 0:
+		user_player.dribble_touch_timer = 0.0
+	elif side == 1 and index >= 0 and index < blue_team.size():
+		blue_team[index].dribble_touch_timer = 0.0
+	elif side == 2 and index >= 0 and index < red_team.size():
+		red_team[index].dribble_touch_timer = 0.0
 	ball_velocity = Vector2.ZERO
 	ball_height = 0.0
 	ball_vertical_velocity = 0.0
