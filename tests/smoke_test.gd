@@ -98,8 +98,8 @@ func _run_smoke_test() -> void:
 
 	# Integracao: executa dez segundos simulados de uma partida completa,
 	# verificando se os 22 atletas e a bola permanecem em estados validos.
-	seed(12345)
 	game._restart_match()
+	game.match_rng.seed = 12345
 	game._pass_to_teammate(0)
 	for tick in range(600):
 		game._simulate_match_tick(1.0 / 60.0)
@@ -121,6 +121,22 @@ func _run_smoke_test() -> void:
 			_fail("atleta saiu dos limites do campo durante a simulacao")
 			return
 	print("SMOKE: dez segundos de partida 11x11 sem estados invalidos")
+
+	# A mesma semente e os mesmos comandos devem produzir o mesmo estado final.
+	var first_ball_position: Vector2 = game.ball_position
+	var first_blue_score: int = game.blue_score
+	var first_red_score: int = game.red_score
+	game._restart_match()
+	game.match_rng.seed = 12345
+	game._pass_to_teammate(0)
+	for tick in range(600):
+		game._simulate_match_tick(1.0 / 60.0)
+		if game.match_finished:
+			break
+	if game.ball_position.distance_to(first_ball_position) > 0.001 or game.blue_score != first_blue_score or game.red_score != first_red_score:
+		_fail("a simulacao nao foi deterministica para a mesma semente e comandos")
+		return
+	print("SMOKE: simulacao deterministica por semente confirmada")
 	game._restart_match() # Isola os testes de regras que seguem a simulacao longa.
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
