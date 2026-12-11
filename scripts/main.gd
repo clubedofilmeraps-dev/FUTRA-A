@@ -1453,6 +1453,13 @@ func _draw() -> void:
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/R3 trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
+		if penalty_mode:
+			var penalty_text := "PENALTI AZUL | W/S ou ANALOGICO: MIRAR | I/B: COBRAR" if penalty_team == 0 and not penalty_shot_taken else ("PENALTI VERMELHO | COBRANCA DA IA" if not penalty_shot_taken else "PENALTI EM ANDAMENTO")
+			draw_string(font, Vector2(90.0, 88.0), penalty_text, HORIZONTAL_ALIGNMENT_LEFT, 700, 17, Color("#f4e285"))
+			if penalty_team == 0 and not penalty_shot_taken:
+				var aim_point := ball_position + _blue_attack_direction() * 105.0 + Vector2(0.0, penalty_aim_y * 70.0)
+				draw_line(ball_position, aim_point, Color("#f4e285"), 2.0)
+				draw_circle(aim_point, 5.0, Color("#f4e285"))
 		# Indicador de fôlego circular em torno do atleta controlado.
 		var stamina_ratio := clampf(user_player.stamina / maxf(user_player.max_stamina, 1.0), 0.0, 1.0)
 		draw_arc(user_player.position, PLAYER_RADIUS + 7.0, -PI * 0.5, PI * 1.5, 32, Color(0.05, 0.08, 0.07, 0.75), 2.0)
