@@ -1096,6 +1096,7 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 		else:
 			red_keeper_has_ball = true
 			blue_keeper_has_ball = false
+			keeper_control_mode = false
 		keeper_hold_timer = 0.0
 		ball_velocity = Vector2.ZERO
 		ball_position = keeper.position + (_blue_attack_direction() if is_blue else _red_attack_direction()) * 18.0
@@ -1301,6 +1302,7 @@ func _give_restart_possession(restart_team: int, restart_position: Vector2, rest
 			blue_keeper.stop()
 			blue_keeper_has_ball = true
 			red_keeper_has_ball = false
+			keeper_control_mode = true
 		else:
 			var own_goal_x := field_rect.end.x if blue_attacks_right else field_rect.position.x
 			red_keeper.position = Vector2(own_goal_x - (72.0 if blue_attacks_right else -72.0), field_rect.get_center().y)
