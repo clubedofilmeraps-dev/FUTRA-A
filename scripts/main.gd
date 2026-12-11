@@ -295,7 +295,8 @@ func _update_user_player(delta: float) -> void:
 	var y_just_pressed := (controller and _pad_button_just_pressed(pad, JOY_BUTTON_Y)) or _key_just_pressed(KEY_L)
 	is_containing = a_pressed and possession_side != 0
 	second_defender_press = rb and a_pressed and possession_side != 0
-	keeper_rushing = y_pressed and possession_side != 0 and ball_position.x < field_rect.position.x + 150.0
+	var blue_goal_line := field_rect.position.x if blue_attacks_right else field_rect.end.x
+	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
 	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
 	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_STICK))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
@@ -990,7 +991,7 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	return false
 
 func _handle_out_of_play(out_type: String) -> void:
-	var decision := MatchRules.restart_decision(out_type, last_touch_team)
+	var decision := MatchRules.restart_decision(out_type, last_touch_team, blue_attacks_right)
 	var restart_team: int = int(decision["team"])
 	var restart_kind: String = str(decision["kind"])
 	var center := field_rect.get_center()
@@ -1026,12 +1027,12 @@ func _give_restart_possession(restart_team: int, restart_position: Vector2) -> v
 		if nearest_blue < 0:
 			user_player.position = restart_position
 			user_player.stop()
-			facing = Vector2.RIGHT
+			facing = _blue_attack_direction()
 			_set_possession(0, -1)
 		else:
 			blue_team[nearest_blue].position = restart_position
 			blue_team[nearest_blue].velocity = Vector2.ZERO
-			blue_carrier_facing = Vector2.RIGHT
+			blue_carrier_facing = _blue_attack_direction()
 			_set_possession(1, nearest_blue)
 	else:
 		var nearest_red := 0
@@ -1043,7 +1044,7 @@ func _give_restart_possession(restart_team: int, restart_position: Vector2) -> v
 				nearest_red = i
 		red_team[nearest_red].position = restart_position
 		red_team[nearest_red].velocity = Vector2.ZERO
-		red_carrier_facing = Vector2.LEFT
+		red_carrier_facing = _red_attack_direction()
 		_set_possession(2, nearest_red)
 
 	ball_position = restart_position
@@ -1080,28 +1081,38 @@ func _award_free_kick(restart_team: int, foul_position: Vector2, message: String
 
 func _check_goal() -> void:
 	var center_y := field_rect.get_center().y
-	if ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
-		red_score += 1
-		_reset_after_goal("GOL DO ADVERSARIO!", 0)
-	elif ball_height < 24.0 and ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH:
+	var crossed_left := ball_height < 24.0 and ball_position.x < field_rect.position.x - 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH
+	var crossed_right := ball_height < 24.0 and ball_position.x > field_rect.end.x + 8.0 and absf(ball_position.y - center_y) <= GOAL_HALF_WIDTH
+	if not crossed_left and not crossed_right:
+		return
+	var blue_scored := (crossed_right and blue_attacks_right) or (crossed_left and not blue_attacks_right)
+	if blue_scored:
 		blue_score += 1
 		_reset_after_goal("GOL DO SEU TIME!", 1)
+	else:
+		red_score += 1
+		_reset_after_goal("GOL DO ADVERSARIO!", 0)
 
 func _setup_kickoff(kickoff_team: int) -> void:
 	# Reposiciona os 22 atletas sem recriar objetos: preserva atributos e fôlego.
+	var blue_direction := _blue_attack_direction()
+	var red_direction := _red_attack_direction()
 	for i in range(blue_team.size()):
-		blue_team[i].position = blue_base_positions[i]
+		blue_team[i].position = blue_base_positions[i] if blue_attacks_right else _mirror_field_position(blue_base_positions[i])
 		blue_team[i].stop()
 		blue_team[i].challenge_cooldown = 0.0
 	for i in range(red_team.size()):
-		red_team[i].position = red_base_positions[i]
+		red_team[i].position = red_base_positions[i] if blue_attacks_right else _mirror_field_position(red_base_positions[i])
 		red_team[i].stop()
 		red_team[i].challenge_cooldown = 0.0
-	user_player.position = Vector2(570.0, 360.0)
+	user_player.position = Vector2(570.0, 360.0) if blue_attacks_right else _mirror_field_position(Vector2(570.0, 360.0))
 	user_player.stop()
-	blue_keeper.position = Vector2(field_rect.position.x + 25.0, field_rect.get_center().y)
+	var center := field_rect.get_center()
+	var blue_keeper_x := field_rect.position.x + 25.0 if blue_attacks_right else field_rect.end.x - 25.0
+	var red_keeper_x := field_rect.end.x - 25.0 if blue_attacks_right else field_rect.position.x + 25.0
+	blue_keeper.position = Vector2(blue_keeper_x, center.y)
 	blue_keeper.stop()
-	red_keeper.position = Vector2(field_rect.end.x - 25.0, field_rect.get_center().y)
+	red_keeper.position = Vector2(red_keeper_x, center.y)
 	red_keeper.stop()
 	blue_keeper_has_ball = false
 	red_keeper_has_ball = false
@@ -1110,21 +1121,21 @@ func _setup_kickoff(kickoff_team: int) -> void:
 	teammate_decision_timer = 0.0
 	tackle_cooldown = 0.0
 	slide_timer = 0.0
-	facing = Vector2.RIGHT
+	facing = blue_direction
 	offside_exempt_team = -1
-	blue_carrier_facing = Vector2.RIGHT
-	red_carrier_facing = Vector2.LEFT
+	blue_carrier_facing = blue_direction
+	red_carrier_facing = red_direction
 	last_touch_team = -1
-	ball_position = field_rect.get_center()
+	ball_position = center
 	ball_velocity = Vector2.ZERO
 	ball_height = 0.0
 	ball_vertical_velocity = 0.0
 	ball_curve = 0.0
 	if kickoff_team == 0:
-		user_player.position = field_rect.get_center() + Vector2(-22.0, 0.0)
+		user_player.position = center - blue_direction * 22.0
 		_set_possession(0, -1)
 	else:
-		red_team[0].position = field_rect.get_center() + Vector2(22.0, 0.0)
+		red_team[0].position = center - red_direction * 22.0
 		_set_possession(2, 0)
 
 func _reset_after_goal(message: String, kickoff_team: int) -> void:
