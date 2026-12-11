@@ -539,10 +539,12 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 		var alignment := facing.normalized().dot(direction)
 		var forward := offset.dot(attack_direction)
 		var lane_space := _nearest_opponent_distance(receiver.position)
+		var lane_is_clear := _pass_lane_clear(user_player.position, receiver.position, red_team, 27.0)
 		var score := alignment * 125.0
 		score -= absf(distance - (285.0 if pass_mode in [1, 3, 5] else 185.0)) * 0.16
 		score += clampf(forward, -180.0, 260.0) * (0.24 if pass_mode in [1, 3, 5] else 0.10)
 		score += clampf(lane_space, 0.0, 150.0) * 0.22
+		score += 72.0 if lane_is_clear else -92.0
 		if pass_mode in [1, 3, 5] and forward <= 12.0:
 			score -= 85.0
 		if pass_mode == 0 and alignment < -0.15:
@@ -827,6 +829,7 @@ func _teammate_make_decision(index: int) -> void:
 		var receiver: PlayerAgentData = blue_team[j]
 		var offset: Vector2 = receiver.position - carrier.position
 		var score: float = offset.dot(blue_direction) * 0.55 - absf(offset.y) * 0.24 - absf(offset.length() - 190.0) * 0.20
+		score += 65.0 if _pass_lane_clear(carrier.position, receiver.position, red_team, 27.0) else -90.0
 		if score > best_score:
 			best_score = score
 			target_index = j
@@ -857,7 +860,10 @@ func _opponent_make_decision(index: int) -> void:
 			continue
 		var receiver = red_team[j]
 		var offset: Vector2 = receiver.position - carrier.position
+		var blue_defenders: Array = [user_player]
+		blue_defenders.append_array(blue_team)
 		var score: float = offset.dot(_red_attack_direction()) * 0.55 - absf(offset.y) * 0.24 - absf(offset.length() - 190.0) * 0.20
+		score += 65.0 if _pass_lane_clear(carrier.position, receiver.position, blue_defenders, 27.0) else -90.0
 		if score > best_score:
 			best_score = score
 			target_index = j
@@ -916,6 +922,10 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 	var forward_gain := offset.x if attacking_right else -offset.x
 	var attacking_blue := attacking_right == blue_attacks_right
 	var pressure := _nearest_opponent_distance(carrier.position) if attacking_blue else _nearest_blue_distance(carrier.position)
+	var defenders: Array = red_team if attacking_blue else [user_player]
+	if not attacking_blue:
+		defenders.append_array(blue_team)
+	var lane_clear := _pass_lane_clear(carrier.position, receiver_position, defenders, 25.0)
 	var pass_mode := 0
 	if pressure < 46.0:
 		pass_mode = 2 # Rasteiro forte para escapar da pressão.
@@ -927,6 +937,10 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 		pass_mode = 4 # Passe de efeito.
 
 	var target := receiver_position
+	if not lane_clear:
+		# Se o corredor estiver congestionado, prioriza um passe rasteiro
+		# controlável em vez de forçar um lançamento previsível.
+		pass_mode = 0
 	if pass_mode == 1:
 		var receiver_velocity := Vector2.ZERO
 		if attacking_right:
@@ -978,6 +992,22 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 		red_passes += 1
 	_release_ball(direction * speed, lift, curve)
 	match_message = ("SEU TIME: " if attacking_blue else "ADVERSARIO: ") + style
+
+func _pass_lane_clear(from_position: Vector2, to_position: Vector2, defenders: Array, clearance: float = 28.0) -> bool:
+	# Avalia a distância mínima entre cada defensor e o corredor do passe.
+	# A projeção limitada ao segmento evita penalizar defensores atrás do passador.
+	var segment := to_position - from_position
+	var length_squared := segment.length_squared()
+	if length_squared < 1.0:
+		return true
+	for defender in defenders:
+		if defender == null or defender.sent_off:
+			continue
+		var projection := clampf((defender.position - from_position).dot(segment) / length_squared, 0.0, 1.0)
+		var closest_point := from_position + segment * projection
+		if defender.position.distance_to(closest_point) < clearance:
+			return false
+	return true
 
 func _nearest_blue_distance(position: Vector2) -> float:
 	var nearest := user_player.position.distance_to(position)
