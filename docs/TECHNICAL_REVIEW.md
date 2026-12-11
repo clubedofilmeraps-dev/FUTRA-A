@@ -53,3 +53,11 @@ Este lote corrige primeiro o ciclo de entrada e saída: `scenes/menu.tscn` é ag
 ### Limites atuais
 
 O teste de dez segundos é uma verificação de estabilidade do loop, não prova de realismo tático, qualidade visual ou compatibilidade com GPU física. O CI headless também não consegue confirmar a sensação de controle no PC-alvo. Próximas auditorias devem medir partidas completas com sementes fixas, registrar eventos e estatísticas, e investigar recepção, drible, pressão, marcação e comportamento dos goleiros antes de ampliar conteúdo.
+
+
+## Condução de bola e reprodutibilidade
+
+- A posse de linha não reposiciona mais a bola rigidamente na frente do atleta em todos os frames. Cada jogador tem um temporizador individual de toque; entre contatos, a bola percorre sua trajetória sob atrito e pode sair do alcance, tornando-se uma bola livre.
+- A posse é perdida quando a distância entre atleta e bola supera o limite de controle. O vetor de velocidade é preservado na transição, permitindo disputa e recuperação em vez de congelar a bola.
+- A IA e as ações aleatórias da partida usam um `RandomNumberGenerator` próprio do motor. Os testes podem fixar a semente e comparar o estado final de partidas repetidas.
+- O smoke test cobre toque de condução, deslocamento livre da bola, perda de posse e repetição determinística com a mesma semente. Esses testes verificam a lógica, mas a calibração de distância/ritmo ainda precisa de playtesting visual.
