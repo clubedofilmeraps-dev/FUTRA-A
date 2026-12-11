@@ -25,3 +25,6 @@ jobs:
 
       - name: Testar carregamento da cena principal
         run: godot --headless --path . --quit-after 2
+
+      - name: Testar estrutura e acoes basicas da partida
+        run: godot --headless --path . --script res://tests/smoke_test.gd
