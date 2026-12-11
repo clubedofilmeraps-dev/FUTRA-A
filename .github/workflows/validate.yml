@@ -2,7 +2,7 @@ name: FutRaca - Validacao
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'rebuild/**']
   pull_request:
     branches: [main]
 
@@ -26,6 +26,9 @@ jobs:
 
       - name: Testar carregamento da cena principal
         run: godot --headless --path . --quit-after 3
+
+      - name: Testar nova base 11 contra 11
+        run: godot --headless --path . --script res://tests/prototype_smoke_test.gd --quit-after 30
 
       - name: Testar estrutura e acoes basicas da partida
         timeout-minutes: 1
