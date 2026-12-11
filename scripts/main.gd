@@ -935,6 +935,7 @@ func _is_offside(receiver_position: Vector2, ball_origin: Vector2, attacking_rig
 
 func _award_offside(attacking_right: bool, offside_position: Vector2) -> void:
 	offsides += 1
+	free_kicks += 1
 	var defending_team := 1 if attacking_right else 0
 	_give_restart_possession(defending_team, _clamp_player(offside_position))
 	offside_exempt_team = -1
