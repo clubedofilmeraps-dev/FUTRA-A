@@ -134,15 +134,16 @@ func _run_smoke_test() -> void:
 	if not game.penalty_mode or game.penalty_team != 0 or game.penalties_awarded_blue != 1:
 		_fail("falta dentro da area nao gerou penalti azul")
 		return
+	game._take_penalty(game.user_player, game._blue_attack_direction(), 0.35, 0)
+	if not game.penalty_shot_taken or game.ball_velocity.length() < 400.0 or game.blue_shots <= 0:
+		_fail("cobranca de penalti azul nao foi executada")
+		return
+	game.red_keeper.penalties = 1.0
 	var low_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
 	game.red_keeper.penalties = 99.0
 	var high_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
 	if high_keeper_penalty_reach <= low_keeper_penalty_reach:
 		_fail("atributo Penalties do goleiro nao aumentou alcance na cobranca")
-		return
-	game._take_penalty(game.user_player, game._blue_attack_direction(), 0.35, 0)
-	if not game.penalty_shot_taken or game.ball_velocity.length() < 400.0 or game.blue_shots <= 0:
-		_fail("cobranca de penalti azul nao foi executada")
 		return
 	game._restart_match()
 	game._award_foul(1, Vector2(game.field_rect.position.x + 90.0, game.field_rect.get_center().y), "TESTE", not game.blue_attacks_right)
