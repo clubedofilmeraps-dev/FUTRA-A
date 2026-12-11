@@ -301,10 +301,10 @@ func _update_user_keeper(delta: float) -> void:
 		var goal_x := field_rect.position.x if blue_attacks_right else field_rect.end.x
 		var inward := _blue_attack_direction().x
 		blue_keeper.position += movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35) * delta
-		var min_x := goal_x + 12.0 if inward > 0.0 else goal_x - 150.0
-		var max_x := goal_x + 150.0 if inward > 0.0 else goal_x - 12.0
+		var min_x := goal_x + 10.0 if inward > 0.0 else goal_x - 165.0
+		var max_x := goal_x + 165.0 if inward > 0.0 else goal_x - 10.0
 		blue_keeper.position.x = clampf(blue_keeper.position.x, minf(min_x, max_x), maxf(min_x, max_x))
-		blue_keeper.position.y = clampf(blue_keeper.position.y, field_rect.get_center().y - GOAL_HALF_WIDTH - 18.0, field_rect.get_center().y + GOAL_HALF_WIDTH + 18.0)
+		blue_keeper.position.y = clampf(blue_keeper.position.y, field_rect.position.y + 85.0, field_rect.end.y - 85.0)
 		blue_keeper.velocity = movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35)
 	else:
 		blue_keeper.brake(delta)
@@ -945,6 +945,22 @@ func _update_ai_stamina(player: PlayerAgentData, moved_distance: float, delta: f
 	else:
 		var recovery := 2.8 + player.stamina_rating * 0.025
 		player.stamina = minf(player.max_stamina, player.stamina + recovery * delta)
+func _goalkeeper_target_y(keeper: PlayerAgentData, is_blue: bool) -> float:
+	var center_y := field_rect.get_center().y
+	var goal_x := (field_rect.position.x if blue_attacks_right else field_rect.end.x) if is_blue else (field_rect.end.x if blue_attacks_right else field_rect.position.x)
+	var direction := _blue_attack_direction() if is_blue else _red_attack_direction()
+	var desired_y := clampf(ball_position.y, field_rect.position.y + 70.0, field_rect.end.y - 70.0)
+	if possession_side == -1 and ball_velocity.dot(-direction) > 80.0 and absf(ball_velocity.x) > 35.0:
+		var time_to_line := (goal_x - ball_position.x) / ball_velocity.x
+		if time_to_line > 0.0 and time_to_line < 1.8:
+			var predicted_y := ball_position.y + ball_velocity.y * time_to_line
+			desired_y = lerpf(desired_y, clampf(predicted_y, field_rect.position.y + 55.0, field_rect.end.y - 55.0), 0.82)
+	var goal_center := Vector2(goal_x, center_y)
+	var ball_to_goal := ball_position - goal_center
+	var angle_offset := clampf(ball_to_goal.y * 0.12, -28.0, 28.0)
+	desired_y += angle_offset * clampf(keeper.gk_positioning / 99.0, 0.35, 1.0)
+	return clampf(lerpf(center_y, desired_y, clampf(keeper.gk_positioning / 99.0, 0.45, 0.96)), field_rect.position.y + 48.0, field_rect.end.y - 48.0)
+
 func _update_goalkeepers(delta: float) -> void:
 	if penalty_mode:
 		_update_penalty_goalkeeper(delta)
@@ -981,21 +997,19 @@ func _update_goalkeepers(delta: float) -> void:
 			match_message = "GOLEIRO REPÕE A BOLA"
 		return
 	var center_y := field_rect.get_center().y
-	var blue_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
-	blue_target_y = lerpf(center_y, blue_target_y, clampf(blue_keeper.gk_positioning / 90.0, 0.55, 1.0))
-	var red_target_y := clampf(ball_position.y, center_y - 42.0, center_y + 42.0)
-	red_target_y = lerpf(center_y, red_target_y, clampf(red_keeper.gk_positioning / 90.0, 0.55, 1.0))
+	var blue_target_y := _goalkeeper_target_y(blue_keeper, true)
+	var red_target_y := _goalkeeper_target_y(red_keeper, false)
 	# Cada goleiro se adianta em direção ao campo a partir da própria baliza.
 	var blue_direction := _blue_attack_direction()
 	var red_direction := _red_attack_direction()
 	var blue_goal_x := field_rect.position.x if blue_attacks_right else field_rect.end.x
 	var red_goal_x := field_rect.end.x if blue_attacks_right else field_rect.position.x
-	var blue_step_out := clampf((360.0 - absf(ball_position.x - blue_goal_x)) * 0.10, 0.0, 34.0)
-	var red_step_out := clampf((360.0 - absf(ball_position.x - red_goal_x)) * 0.10, 0.0, 34.0)
-	var blue_target_x := blue_goal_x + blue_direction.x * (25.0 + blue_step_out)
-	var red_target_x := red_goal_x + red_direction.x * (25.0 + red_step_out)
-	var keeper_speed_blue := blue_keeper.effective_speed(KEEPER_SPEED * (0.80 + blue_keeper.gk_positioning / 250.0))
-	var keeper_speed_red := red_keeper.effective_speed(KEEPER_SPEED * (0.80 + red_keeper.gk_positioning / 250.0))
+	var blue_step_out := clampf((520.0 - absf(ball_position.x - blue_goal_x)) * 0.18, 0.0, 82.0)
+	var red_step_out := clampf((520.0 - absf(ball_position.x - red_goal_x)) * 0.18, 0.0, 82.0)
+	var blue_target_x := blue_goal_x + blue_direction.x * (22.0 + blue_step_out)
+	var red_target_x := red_goal_x + red_direction.x * (22.0 + red_step_out)
+	var keeper_speed_blue := blue_keeper.effective_speed((KEEPER_SPEED + 32.0) * (0.82 + blue_keeper.gk_reflexes / 300.0))
+	var keeper_speed_red := red_keeper.effective_speed((KEEPER_SPEED + 32.0) * (0.82 + red_keeper.gk_reflexes / 300.0))
 	if not keeper_control_mode:
 		blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
 		blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
