@@ -85,6 +85,16 @@ func _run_smoke_test() -> void:
 		_fail("passo fixo da simulacao nao corresponde a 60 Hz")
 		return
 	print("SMOKE: passo fixo de simulacao 60 Hz confirmado")
+
+	# Regressao: um comando de passe deve ser consumido uma unica vez,
+	# mesmo quando o frame renderizado executa tres passos fixos.
+	game._restart_match()
+	game.frame_just_pressed_keys[KEY_J] = true
+	game._process(0.05)
+	if game.blue_passes != 1 or game.possession_side != -1:
+		_fail("passe do usuario foi perdido ou executado mais de uma vez")
+		return
+	print("SMOKE: passe do usuario e consumo unico de input confirmados")
 	var lane_test_player = game.red_team[0]
 	var lane_test_original: Vector2 = lane_test_player.position
 	lane_test_player.position = Vector2(200.0, 100.0)
