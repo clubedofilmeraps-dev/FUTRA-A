@@ -418,7 +418,7 @@ func _update_user_player(delta: float) -> void:
 	keeper_rushing = y_pressed and possession_side != 0 and ball_in_blue_box
 	# LB troca o jogador na defesa; combinado com passe/chute continua funcionando como modificador.
 	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
-	if switch_just_pressed and possession_side != 0 and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
+	if switch_just_pressed and possession_side != 0 and not keeper_control_mode and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
@@ -1732,8 +1732,10 @@ func _assign_control_to_blue_index(index: int) -> void:
 	match_message = "CONTROLE AUTOMÁTICO: SEU COMPANHEIRO"
 
 func _select_nearest_blue_defender(target_position: Vector2) -> void:
+	# Mantem o atleta atual se ele ja for o defensor elegivel mais proximo.
+	var current_distance := user_player.position.distance_squared_to(target_position) if not user_player.sent_off else INF
 	var best_index := -1
-	var best_distance := INF
+	var best_distance := current_distance
 	for i in range(blue_team.size()):
 		var defender: PlayerAgentData = blue_team[i]
 		if defender.sent_off:
@@ -1744,7 +1746,7 @@ func _select_nearest_blue_defender(target_position: Vector2) -> void:
 			best_index = i
 	if best_index >= 0:
 		_assign_control_to_blue_index(best_index)
-		match_message = "DEFENDA: JOGADOR MAIS PRÓXIMO"
+	match_message = "DEFENDA: JOGADOR MAIS PRÓXIMO"
 
 func _switch_controlled_player() -> void:
 	if blue_team.is_empty():
