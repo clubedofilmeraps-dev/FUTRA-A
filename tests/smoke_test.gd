@@ -59,8 +59,8 @@ func _run_smoke_test() -> void:
 	game.last_touch_team = 0
 	game.ball_position = Vector2(500.0, 45.0)
 	game._handle_out_of_play("touchline")
-	if game.possession_side != 2 or game.throw_ins != 1:
-		_fail("reposicao de lateral nao entregou a posse corretamente")
+	if game.possession_side != 2 or game.throw_ins != 1 or game.offside_exempt_team != 1:
+		_fail("reposicao de lateral nao entregou posse e excecao de impedimento corretamente")
 		return
 	print("SMOKE: laterais, escanteios e tiros de meta confirmados")
 	var right_defenders: Array[Vector2] = [Vector2(1100.0, 360.0), Vector2(800.0, 200.0), Vector2(760.0, 520.0), Vector2(700.0, 360.0)]
@@ -78,8 +78,8 @@ func _run_smoke_test() -> void:
 		_fail("jogador em posicao legal foi marcado impedido")
 		return
 	game._award_offside(true, Vector2(900.0, 360.0))
-	if game.offsides != 1 or game.possession_side != 2:
-		_fail("tiro livre indireto do impedimento nao concedido")
+	if game.offsides != 1 or game.possession_side != 2 or game.offside_exempt_team != -1:
+		_fail("tiro livre indireto do impedimento nao concedido corretamente")
 		return
 	print("SMOKE: impedimento bilateral e tiro livre indireto confirmados")
 	game._set_possession(0, -1)
