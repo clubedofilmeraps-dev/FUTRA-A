@@ -26,7 +26,7 @@ const GOAL_HALF_WIDTH := 48.0
 const MATCH_LENGTH := 180.0
 
 var field_rect := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
-var user_player = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
+var user_player: PlayerAgentData = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
 var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
 var ball_height := 0.0
@@ -38,12 +38,12 @@ var red_score := 0
 var match_time := 0.0
 var match_finished := false
 var match_paused := false
-var blue_team: Array = []
-var red_team: Array = []
+var blue_team: Array[PlayerAgentData] = []
+var red_team: Array[PlayerAgentData] = []
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
-var blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
-var red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
+var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+var red_keeper: PlayerAgentData = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 var match_message := "APITO INICIAL"
 var last_switch_time := 0.0
 var selected_blue_index := -1
@@ -63,6 +63,8 @@ var keeper_rushing := false
 var blue_keeper_has_ball := false
 var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
+var frame_just_pressed_keys: Dictionary = {}
+var frame_just_pressed_buttons: Dictionary = {}
 var blue_shots := 0
 var red_shots := 0
 var blue_passes := 0
@@ -74,6 +76,18 @@ var red_saves := 0
 var blue_possession_time := 0.0
 var red_possession_time := 0.0
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		frame_just_pressed_keys[event.keycode] = true
+	elif event is InputEventJoypadButton and event.pressed:
+		frame_just_pressed_buttons["%d:%d" % [event.device, event.button_index]] = true
+
+func _key_just_pressed(key: Key) -> bool:
+	return frame_just_pressed_keys.has(key)
+
+func _pad_button_just_pressed(pad: int, button: int) -> bool:
+	return frame_just_pressed_buttons.has("%d:%d" % [pad, button])
+
 func _ready() -> void:
 	print("FutRaça iniciado | Godot ", Engine.get_version_info().string,
 		" | Renderizador: ", RenderingServer.get_current_rendering_method(),
@@ -83,8 +97,8 @@ func _ready() -> void:
 	red_team = _build_roster(MatchFormations.red_outfield(), red_roles, 1, 1)
 	queue_redraw()
 
-func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array:
-	var roster: Array = []
+func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array[PlayerAgentData]:
+	var roster: Array[PlayerAgentData] = []
 	for i in range(positions.size()):
 		var role := roles[i] if i < roles.size() else "midfielder"
 		roster.append(PlayerAgent.new(positions[i], role, team_id, first_number + i))
@@ -94,8 +108,8 @@ func _process(delta: float) -> void:
 	# Evita saltos grandes de física após uma queda momentânea de FPS.
 	delta = minf(delta, 0.05)
 	var pads := Input.get_connected_joypads()
-	var start_pressed := not pads.is_empty() and Input.is_joy_button_just_pressed(pads[0], JOY_BUTTON_START)
-	if Input.is_key_just_pressed(KEY_P) or start_pressed:
+	var start_pressed := not pads.is_empty() and _pad_button_just_pressed(pads[0], JOY_BUTTON_START)
+	if _key_just_pressed(KEY_P) or start_pressed:
 		if not match_finished:
 			match_paused = not match_paused
 			match_message = "PAUSADO" if match_paused else "JOGO EM ANDAMENTO"
@@ -122,6 +136,8 @@ func _process(delta: float) -> void:
 			_resolve_player_spacing(delta)
 			_check_goal()
 	queue_redraw()
+	frame_just_pressed_keys.clear()
+	frame_just_pressed_buttons.clear()
 
 func _restart_match() -> void:
 	blue_score = 0
@@ -650,12 +666,12 @@ func _update_goalkeepers(delta: float) -> void:
 	elif possession_side == -1 and ball_height < 34.0 and ball_velocity.x > 0.0 and red_keeper.position.distance_to(ball_position) < _keeper_save_reach(red_keeper):
 		_keeper_attempt_save(red_keeper, false)
 
-func _keeper_save_reach(keeper) -> float:
+func _keeper_save_reach(keeper: PlayerAgentData) -> float:
 	# Reflexos, posicionamento e impulsão aumentam a área de intervenção do goleiro.
 	var ability := (keeper.gk_reflexes + keeper.gk_positioning + keeper.gk_diving) / 3.0
 	return 20.0 + ability * 0.13
 
-func _keeper_attempt_save(keeper, is_blue: bool) -> void:
+func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
 	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
 	var catch_chance := clampf(0.25 + handling_factor * 0.40 + reflex_factor * 0.20, 0.35, 0.88)
@@ -804,8 +820,8 @@ func _switch_controlled_player() -> void:
 		return
 	selected_blue_index = best_index
 	# Se o atleta escolhido já conduz a bola, a posse acompanha a entidade para o controle do usuário.
-	var previous_player = user_player
-	var selected_player = blue_team[best_index]
+	var previous_player: PlayerAgentData = user_player
+	var selected_player: PlayerAgentData = blue_team[best_index]
 	user_player = selected_player
 	blue_team[best_index] = previous_player
 	user_player.is_controlled = true
