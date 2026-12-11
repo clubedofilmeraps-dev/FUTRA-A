@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _initialize() -> void:
-	call_deferred("_run_smoke_test")
+	_run_smoke_test()
 
 func _fail(message: String) -> void:
 	push_error("SMOKE TEST: " + message)
