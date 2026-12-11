@@ -4,7 +4,7 @@ Jogo de futebol 2D com câmera superior, feito em Godot 4, com foco em partidas 
 
 ## Estado do protótipo
 
-O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, disputas físicas com atributos, faltas e tiros livres, goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes, faltas e defesas). A bola agora gera laterais, escanteios e tiros de meta quando cruza as linhas, respeitando a equipe que tocou por último. O impedimento é verificado no instante do passe para os dois sentidos de ataque, com tiro livre indireto para o adversário. A partida de protótipo dura 3 minutos reais, com relógio de futebol acelerado até 90:00. Aos 45:00, as equipes trocam de lado e o segundo tempo começa com a saída da equipe que não iniciou. Após gols, a equipe que sofreu reinicia no centro; os atletas mantêm atributos e fôlego, em vez de serem recriados. O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
+O projeto já contém uma partida de teste com 22 atletas, movimentação controlada por teclado/gamepad, bola com física e altura, posse, passes variados, finalizações com diferenças de potência/curva, desarmes, carrinhos, disputas físicas com atributos, faltas, tiros livres e pênaltis (incluindo defesa do goleiro), goleiros, placar, cronômetro, pausa, reinício e estatísticas ao vivo (posse, finalizações, passes, desarmes, faltas e defesas). A bola agora gera laterais, escanteios e tiros de meta quando cruza as linhas, respeitando a equipe que tocou por último. O impedimento é verificado no instante do passe para os dois sentidos de ataque, com tiro livre indireto para o adversário. A partida de protótipo dura 3 minutos reais, com relógio de futebol acelerado até 90:00. Aos 45:00, as equipes trocam de lado e o segundo tempo começa com a saída da equipe que não iniciou. Após gols, a equipe que sofreu reinicia no centro; os atletas mantêm atributos e fôlego, em vez de serem recriados. O jogo usa janela inicial de 960×540 e limite de 30 FPS para reduzir a carga em PCs modestos. A atualização também limita saltos de física após quedas momentâneas de FPS e registra no console o renderizador e o adaptador gráfico detectados.
 
 Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como referência. Os valores atuais são perfis provisórios por posição com pequenas variações determinísticas por atleta; ainda não representam jogadores reais. Para goleiros, o atributo `penalties` representa a capacidade de defender cobranças (não de batê-las); internamente, `gk_penalty_saving` mantém essa mesma capacidade para uso na lógica de defesas.
 
@@ -20,6 +20,7 @@ Os atributos individuais seguem a estrutura detalhada do EA SPORTS FC como refer
 | Chapa/fatiada | E + I | RB + B |
 | Cavadinha | Q + I | LB + B |
 | Trivela | Ctrl + I | LT + B |
+| Cobrar pênalti (azul) | W/S para mirar, I para bater | Analógico esquerdo para mirar, B para bater |
 | Chute potente | Q + E + I | LB + RB + B |
 | Conter | J | A |
 | Desarme em pé | I | B |
@@ -43,7 +44,7 @@ Cada compilação bem-sucedida do GitHub Actions publica um artefato chamado `Fu
 
 ## Limitações conhecidas do protótipo
 
-- Ainda faltam regras completas: cartões, substituições, disputa de pênaltis e reposições com animações/posicionamento formal. As faltas e os tiros livres têm lógica básica de atribuição, ainda sem barreiras, cobrança manual ou cartões. O impedimento e as reposições já têm lógica básica de decisão, mas ainda precisam de refinamento visual e testes de situações-limite. Laterais, escanteios e tiros de meta já têm atribuição básica de posse, mas ainda não incluem a rotina completa de bola parada.
+- Ainda faltam regras completas: cartões, substituições, disputa de pênaltis em série (após empate) e reposições com animações/posicionamento formal. Faltas dentro da área geram pênalti; faltas fora geram tiro livre, ainda sem barreiras ou cartões. O impedimento e as reposições já têm lógica básica de decisão, mas ainda precisam de refinamento visual e testes de situações-limite. Laterais, escanteios e tiros de meta já têm atribuição básica de posse, mas ainda não incluem a rotina completa de bola parada.
 - As animações e os visuais ainda são formas 2D simples.
 - A IA tática ainda é básica; o foco atual é validar o ciclo de jogo e os controles. A IA já varia chutes (bico, chapa/fatiada, trivela, cavadinha e peito do pé) e passes (curto, profundidade, rasteiro forte, lançamento e efeito) conforme pressão, distância e atributos. A formação-base é mantida em memória durante a partida, e o fôlego da IA acompanha o deslocamento em vez de se regenerar continuamente.
 - Não há elenco licenciado nem banco de dados real de jogadores.
