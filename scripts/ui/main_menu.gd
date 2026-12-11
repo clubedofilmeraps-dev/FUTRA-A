@@ -1,6 +1,6 @@
 extends Control
 
-const MATCH_SCENE := "res://scenes/main.tscn"
+const MATCH_SCENE := "res://scenes/prototype_match.tscn"
 
 var controls_panel: PanelContainer
 var play_button: Button
