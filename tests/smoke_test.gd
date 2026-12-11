@@ -1,5 +1,8 @@
 extends SceneTree
 
+const BallPhysics = preload("res://scripts/systems/ball_physics.gd")
+const MatchRules = preload("res://scripts/systems/match_rules.gd")
+
 var finished := false
 
 func _initialize() -> void:
@@ -36,6 +39,30 @@ func _run_smoke_test() -> void:
 		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
 	print("SMOKE: 22 atletas confirmados")
+	var field := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
+	var throw_decision := MatchRules.restart_decision("touchline", 0)
+	var left_goal_decision := MatchRules.restart_decision("left_goal_line", 0)
+	var corner_decision := MatchRules.restart_decision("right_goal_line", 0)
+	if throw_decision["team"] != 1 or throw_decision["kind"] != "THROW_IN":
+		_fail("lateral nao foi atribuido ao adversario do ultimo toque")
+		return
+	if left_goal_decision["team"] != 1 or left_goal_decision["kind"] != "GOAL_KICK":
+		_fail("tiro de meta na linha esquerda incorreto")
+		return
+	if corner_decision["team"] != 1 or corner_decision["kind"] != "CORNER":
+		_fail("escanteio na linha direita incorreto")
+		return
+	var boundary_state := BallPhysics.integrate(Vector2(500.0, 58.0), Vector2(0.0, -100.0), 0.0, 0.0, 0.10, field, 7.0, 48.0, 185.0)
+	if boundary_state["out_type"] != "touchline":
+		_fail("bola cruzando a lateral nao foi identificada")
+		return
+	game.last_touch_team = 0
+	game.ball_position = Vector2(500.0, 45.0)
+	game._handle_out_of_play("touchline")
+	if game.possession_side != 2 or game.throw_ins != 1:
+		_fail("reposicao de lateral nao entregou a posse corretamente")
+		return
+	print("SMOKE: laterais, escanteios e tiros de meta confirmados")
 	game._set_possession(0, -1)
 	game._pass_to_teammate(0)
 	if game.possession_side != -1 or game.ball_velocity.length() <= 0.0:
