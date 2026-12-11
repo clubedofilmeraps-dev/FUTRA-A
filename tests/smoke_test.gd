@@ -63,6 +63,25 @@ func _run_smoke_test() -> void:
 		_fail("reposicao de lateral nao entregou a posse corretamente")
 		return
 	print("SMOKE: laterais, escanteios e tiros de meta confirmados")
+	var right_defenders: Array[Vector2] = [Vector2(1100.0, 360.0), Vector2(800.0, 200.0), Vector2(760.0, 520.0), Vector2(700.0, 360.0)]
+	if not MatchRules.is_offside(Vector2(820.0, 300.0), Vector2(650.0, 360.0), right_defenders, true, 640.0):
+		_fail("impedimento no ataque para a direita nao detectado")
+		return
+	if MatchRules.is_offside(Vector2(790.0, 300.0), Vector2(650.0, 360.0), right_defenders, true, 640.0):
+		_fail("jogador atras do penultimo defensor foi marcado impedido")
+		return
+	var left_defenders: Array[Vector2] = [Vector2(115.0, 360.0), Vector2(390.0, 200.0), Vector2(430.0, 520.0), Vector2(500.0, 360.0)]
+	if not MatchRules.is_offside(Vector2(380.0, 300.0), Vector2(600.0, 360.0), left_defenders, false, 640.0):
+		_fail("impedimento no ataque para a esquerda nao detectado")
+		return
+	if MatchRules.is_offside(Vector2(400.0, 300.0), Vector2(600.0, 360.0), left_defenders, false, 640.0):
+		_fail("jogador em posicao legal foi marcado impedido")
+		return
+	game._award_offside(true, Vector2(900.0, 360.0))
+	if game.offsides != 1 or game.possession_side != 2:
+		_fail("tiro livre indireto do impedimento nao concedido")
+		return
+	print("SMOKE: impedimento bilateral e tiro livre indireto confirmados")
 	game._set_possession(0, -1)
 	game._pass_to_teammate(0)
 	if game.possession_side != -1 or game.ball_velocity.length() <= 0.0:
