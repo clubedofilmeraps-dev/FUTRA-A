@@ -1214,8 +1214,27 @@ func _draw() -> void:
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
 		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d-%d | DEFESAS %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X passe alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/LB trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/R3 trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
+		# Indicador de fôlego circular em torno do atleta controlado.
+		var stamina_ratio := clampf(user_player.stamina / maxf(user_player.max_stamina, 1.0), 0.0, 1.0)
+		draw_arc(user_player.position, PLAYER_RADIUS + 7.0, -PI * 0.5, PI * 1.5, 32, Color(0.05, 0.08, 0.07, 0.75), 2.0)
+		draw_arc(user_player.position, PLAYER_RADIUS + 7.0, -PI * 0.5, -PI * 0.5 + TAU * stamina_ratio, 32, Color("#f4e285"), 2.5)
+		if match_paused or match_finished:
+			var panel_size := Vector2(480.0, 220.0 if match_finished else 120.0)
+			var panel_rect := Rect2(get_viewport_rect().size * 0.5 - panel_size * 0.5, panel_size)
+			draw_rect(panel_rect, Color(0.02, 0.04, 0.04, 0.92), true)
+			draw_rect(panel_rect, Color("#edf4e8"), false, 2.0)
+			if match_finished:
+				draw_string(font, panel_rect.position + Vector2(28.0, 44.0), "FIM DE JOGO", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("#f4e285"))
+				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "AZUL %d x %d VERMELHO" % [blue_score, red_score], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 118.0), "POSSE %d-%d%% | CHUTES %d-%d" % [blue_percent, red_percent, blue_shots, red_shots], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 148.0), "PASSES %d-%d | DESARMES %d-%d" % [blue_passes, red_passes, blue_tackles, red_tackles], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 188.0), "Pressione R para jogar novamente", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f4e285"))
+			else:
+				draw_string(font, panel_rect.position + Vector2(28.0, 43.0), "PARTIDA PAUSADA", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("#f4e285"))
+				draw_string(font, panel_rect.position + Vector2(28.0, 82.0), "P / START para continuar", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
+				draw_string(font, panel_rect.position + Vector2(28.0, 106.0), "R para reiniciar a partida", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LINE)
 
 func _draw_player(position: Vector2, color: Color, is_user: bool = false, shirt_number: int = 0) -> void:
 	# Atletas em formas vetoriais: sem spritesheets ou texturas pesadas.
