@@ -329,6 +329,7 @@ func _update_user_keeper(delta: float) -> void:
 			var direction := (target - blue_keeper.position).normalized()
 			last_touch_team = 0
 			blue_keeper_has_ball = false
+			keeper_control_mode = false
 			keeper_hold_timer = 0.0
 			ball_position = blue_keeper.position + direction * 18.0
 			ball_velocity = direction * (DRIVEN_PASS_SPEED if clear_pressed else PASS_SPEED)
@@ -340,8 +341,10 @@ func _update_user_keeper(delta: float) -> void:
 
 func _update_user_player(delta: float) -> void:
 	if keeper_control_mode:
-		_update_user_keeper(delta)
-		return
+		if blue_keeper_has_ball:
+			_update_user_keeper(delta)
+			return
+		keeper_control_mode = false
 	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	var pads := Input.get_connected_joypads()
 	var controller := not pads.is_empty()
@@ -355,7 +358,7 @@ func _update_user_player(delta: float) -> void:
 		movement = wasd.normalized()
 
 	var lb := _key_down(KEY_Q) or (controller and _pad_button(pad, JOY_BUTTON_LEFT_SHOULDER))
-	var rb := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
+	var rb := _key_down(KEY_E)
 	var lt := _key_down(KEY_CTRL) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.35)
 	var rt := _key_down(KEY_SHIFT) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.35)
 	is_jockeying = lt and possession_side != 0
@@ -398,8 +401,8 @@ func _update_user_player(delta: float) -> void:
 	var blue_goal_line := field_rect.position.x if blue_attacks_right else field_rect.end.x
 	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
 	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
-	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
-	if switch_just_pressed and not (a_pressed or b_pressed or x_pressed or y_pressed) and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
+	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_LEFT_SHOULDER))
+	if switch_just_pressed and not (a_pressed or b_pressed or x_pressed or y_pressed) and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
 
@@ -953,6 +956,7 @@ func _update_goalkeepers(delta: float) -> void:
 			var keeper_distribution: float = blue_keeper.gk_kicking if blue_distribution else red_keeper.gk_kicking
 			blue_keeper_has_ball = false
 			red_keeper_has_ball = false
+			keeper_control_mode = false
 			keeper_hold_timer = 0.0
 			_release_ball(outlet * PASS_SPEED * (0.80 + keeper_distribution / 220.0), 45.0)
 			match_message = "GOLEIRO REPÕE A BOLA"
@@ -976,7 +980,7 @@ func _update_goalkeepers(delta: float) -> void:
 	if not keeper_control_mode:
 		blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
 		blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
-	if keeper_rushing:
+	if keeper_rushing and not keeper_control_mode:
 		var rush_target := ball_position + blue_direction * 24.0
 		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
 	red_keeper.position.y = move_toward(red_keeper.position.y, red_target_y, keeper_speed_red * delta)
@@ -1031,6 +1035,8 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 		if is_blue:
 			blue_keeper_has_ball = true
 			red_keeper_has_ball = false
+			keeper_control_mode = true
+			user_player.is_controlled = false
 		else:
 			red_keeper_has_ball = true
 			blue_keeper_has_ball = false
@@ -1531,6 +1537,12 @@ func _reset_after_goal(message: String, kickoff_team: int) -> void:
 	match_message = message
 
 func _set_possession(side: int, index: int) -> void:
+	if side == 1 and index >= 0 and index < blue_team.size():
+		_assign_control_to_blue_index(index)
+		side = 0
+		index = -1
+	elif side == 2 and index >= 0 and index < red_team.size():
+		_select_nearest_blue_defender(red_team[index].position)
 	if side == 0 or side == 1:
 		last_touch_team = 0
 	elif side == 2:
@@ -1557,6 +1569,36 @@ func _release_ball(velocity: Vector2, lift: float = 0.0, curve: float = 0.0) -> 
 	ball_vertical_velocity = lift
 	opponent_decision_timer = 0.0
 
+func _assign_control_to_blue_index(index: int) -> void:
+	if index < 0 or index >= blue_team.size() or blue_team[index].sent_off:
+		return
+	var previous: PlayerAgentData = user_player
+	var selected: PlayerAgentData = blue_team[index]
+	user_player = selected
+	blue_team[index] = previous
+	user_player.is_controlled = true
+	blue_team[index].is_controlled = false
+	selected_blue_index = index
+	keeper_control_mode = false
+	if user_player.velocity.length_squared() > 1.0:
+		facing = user_player.velocity.normalized()
+	match_message = "CONTROLE AUTOMÁTICO: SEU COMPANHEIRO"
+
+func _select_nearest_blue_defender(target_position: Vector2) -> void:
+	var best_index := -1
+	var best_distance := INF
+	for i in range(blue_team.size()):
+		var defender: PlayerAgentData = blue_team[i]
+		if defender.sent_off:
+			continue
+		var distance := defender.position.distance_squared_to(target_position)
+		if distance < best_distance:
+			best_distance = distance
+			best_index = i
+	if best_index >= 0:
+		_assign_control_to_blue_index(best_index)
+		match_message = "DEFENDA: JOGADOR MAIS PRÓXIMO"
+
 func _switch_controlled_player() -> void:
 	if blue_team.is_empty():
 		return
@@ -1573,11 +1615,6 @@ func _switch_controlled_player() -> void:
 		if distance < best_distance:
 			best_distance = distance
 			best_index = i
-	var keeper_distance := blue_keeper.position.distance_squared_to(target_position)
-	if best_index < 0 or keeper_distance < best_distance * 0.72:
-		keeper_control_mode = true
-		match_message = "CONTROLE: GOLEIRO"
-		return
 	keeper_control_mode = false
 	if best_index < 0:
 		return
