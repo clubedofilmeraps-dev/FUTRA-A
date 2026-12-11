@@ -100,6 +100,11 @@ func _run_smoke_test() -> void:
 	if game.possession_side != 0 or game.user_player == original_user or game.blue_team[2] != original_user:
 		_fail("controle nao mudou automaticamente para o companheiro que dominou")
 		return
+	var nearest_already_controlled = game.user_player
+	game._select_nearest_blue_defender(nearest_already_controlled.position + Vector2(1.0, 0.0))
+	if game.user_player != nearest_already_controlled:
+		_fail("troca automatica abandonou o defensor que ja era o mais proximo")
+		return
 	game._restart_match()
 	game.blue_team[0].position = Vector2(600.0, 360.0)
 	game.user_player.position = Vector2(200.0, 200.0)
