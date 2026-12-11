@@ -289,6 +289,19 @@ func _run_smoke_test() -> void:
 		_fail("jogador do pontape inicial nao foi posicionado no centro")
 		return
 	print("SMOKE: gol e pontape inicial adversario confirmados")
+	if game.match_clock_running:
+		_fail("cronometro deveria parar antes da nova saida")
+		return
+	for frame in range(30):
+		game._process(1.0 / 30.0)
+	if game.match_time > 0.001:
+		_fail("cronometro avancou com bola parada antes da saida")
+		return
+	game._release_ball(Vector2(260.0, 0.0))
+	if not game.match_clock_running:
+		_fail("cronometro nao iniciou quando a bola entrou em jogo")
+		return
+	print("SMOKE: cronometro parado na saida e retomado com a bola em jogo")
 	print("SMOKE: simulando partida completa")
 	for frame in range(6000):
 		# O teste automatizado simula o comando do usuário para não deixar
