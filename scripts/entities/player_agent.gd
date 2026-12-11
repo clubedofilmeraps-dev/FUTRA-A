@@ -10,6 +10,8 @@ var team_id: int
 var shirt_number: int
 var stamina: float = 100.0 # Fôlego atual durante a partida (estado dinâmico).
 var challenge_cooldown: float = 0.0 # Intervalo entre tentativas físicas da IA.
+var yellow_cards: int = 0
+var sent_off: bool = false
 var max_stamina: float = 100.0
 var stamina_rating: float = 70.0 # Atributo-base EA FC (1-99).
 var max_speed: float = 250.0
