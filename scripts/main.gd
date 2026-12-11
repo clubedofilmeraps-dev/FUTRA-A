@@ -44,6 +44,8 @@ var red_team: Array[PlayerAgentData] = []
 var blue_base_positions: Array[Vector2] = []
 var red_base_positions: Array[Vector2] = []
 var last_touch_team := -1 # 0 = azul, 1 = vermelho
+var blue_attacks_right := true
+var halftime_done := false
 var throw_ins := 0
 var corners := 0
 var goal_kicks := 0
@@ -113,6 +115,24 @@ func _ready() -> void:
 	match_message = "APITO INICIAL"
 	queue_redraw()
 
+func _begin_second_half() -> void:
+	blue_attacks_right = false
+	halftime_done = true
+	_setup_kickoff(1)
+	match_message = "INTERVALO | SEGUNDO TEMPO"
+
+func _blue_attack_direction() -> Vector2:
+	return Vector2.RIGHT if blue_attacks_right else Vector2.LEFT
+
+func _red_attack_direction() -> Vector2:
+	return -_blue_attack_direction()
+
+func _mirror_field_x(x: float) -> float:
+	return field_rect.position.x + field_rect.end.x - x
+
+func _mirror_field_position(position: Vector2) -> Vector2:
+	return Vector2(_mirror_field_x(position.x), position.y)
+
 func _build_roster(positions: Array[Vector2], roles: Array[String], team_id: int, first_number: int) -> Array[PlayerAgentData]:
 	var roster: Array[PlayerAgentData] = []
 	for i in range(positions.size()):
@@ -135,6 +155,8 @@ func _process(delta: float) -> void:
 		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
 		slide_timer = maxf(0.0, slide_timer - delta)
 		match_time += delta
+		if not halftime_done and match_time >= MATCH_LENGTH * 0.5:
+			_begin_second_half()
 		if possession_side == 0 or possession_side == 1:
 			blue_possession_time += delta
 		elif possession_side == 2:
@@ -157,6 +179,8 @@ func _process(delta: float) -> void:
 
 func _restart_match() -> void:
 	last_touch_team = -1
+	blue_attacks_right = true
+	halftime_done = false
 	throw_ins = 0
 	corners = 0
 	goal_kicks = 0
