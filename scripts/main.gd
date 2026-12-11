@@ -989,6 +989,10 @@ func _update_goalkeepers(delta: float) -> void:
 		_update_penalty_goalkeeper(delta)
 		return
 	if blue_keeper_has_ball or red_keeper_has_ball:
+		if blue_keeper_has_ball and keeper_control_mode:
+			ball_position = blue_keeper.position + _blue_attack_direction() * 18.0
+			ball_velocity = Vector2.ZERO
+			return
 		keeper_hold_timer += delta
 		if blue_keeper_has_ball:
 			ball_position = blue_keeper.position + _blue_attack_direction() * 18.0
