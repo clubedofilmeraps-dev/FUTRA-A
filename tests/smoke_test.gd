@@ -39,6 +39,26 @@ func _run_smoke_test() -> void:
 		_fail("esperados 22 atletas, encontrados %d" % total)
 		return
 	print("SMOKE: 22 atletas confirmados")
+	if game.field_rect.size.x < 1150.0 or game.field_rect.size.y < 625.0:
+		_fail("campo ampliado nao foi aplicado")
+		return
+	game._give_restart_possession(0, Vector2(game.field_rect.position.x + 72.0, game.field_rect.get_center().y), "GOAL_KICK")
+	if not game.blue_keeper_has_ball or game.possession_side != -1:
+		_fail("tiro de meta azul nao foi entregue ao goleiro")
+		return
+	if game.user_player.position.distance_to(game.field_rect.get_center()) > 500.0:
+		_fail("tiro de meta teleportou o atacante para a frente")
+		return
+	game._restart_match()
+	game._set_possession(-1, -1)
+	game.ball_position = game.user_player.position + Vector2(18.0, 0.0)
+	game.ball_velocity = Vector2(120.0, 0.0)
+	game._resolve_ball_reception()
+	if game.possession_side != 0:
+		_fail("jogador nao dominou uma bola recebivel")
+		return
+	game._restart_match()
+	print("SMOKE: dimensoes, tiro de meta pelo goleiro e dominio confirmados")
 	if game.possession_side != 0 or game.ball_position.distance_to(game.field_rect.get_center()) > 0.1:
 		_fail("pontape inicial azul nao foi configurado no centro")
 		return
