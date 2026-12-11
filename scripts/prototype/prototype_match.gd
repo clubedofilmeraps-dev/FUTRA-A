@@ -21,6 +21,7 @@ var selected_player := 9
 var message := "SAÍDA DE BOLA"
 var message_time := 2.0
 var rng := RandomNumberGenerator.new()
+var kick_request := 0
 
 func _ready() -> void:
 	_rng_seed()
@@ -95,11 +96,12 @@ func _update_selected_player(dt: float) -> void:
 		p["stamina"] = minf(1.0, p["stamina"] + dt * 0.025)
 	var speed := 178.0 if Input.is_key_pressed(KEY_SHIFT) else 132.0
 	_move_player(p, speed, dt)
-	if carrier == selected_player:
-		if Input.is_key_just_pressed(KEY_J): _kick_ball(selected_player, false, false)
-		if Input.is_key_just_pressed(KEY_I): _kick_ball(selected_player, true, false)
-		if Input.is_key_just_pressed(KEY_K): _kick_ball(selected_player, false, true)
-	else:
+	if kick_request != 0 and carrier == selected_player:
+		if kick_request == 1: _kick_ball(selected_player, false, false)
+		elif kick_request == 2: _kick_ball(selected_player, true, false)
+		elif kick_request == 3: _kick_ball(selected_player, false, true)
+		kick_request = 0
+	elif carrier != selected_player:
 		_try_take_ball(selected_player)
 
 func _update_ai(dt: float) -> void:
@@ -253,7 +255,10 @@ func _restart_after_goal(scoring_team: int) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+		if event.keycode == KEY_J: kick_request = 1
+		elif event.keycode == KEY_I: kick_request = 2
+		elif event.keycode == KEY_K: kick_request = 3
+		elif event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 			paused = not paused
 			message = "PAUSADO" if paused else "PARTIDA RETOMADA"
 			message_time = 999.0 if paused else 1.0
@@ -313,8 +318,10 @@ func _draw_hud() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(452, 40), "AZUL", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, BLUE)
 	draw_string(ThemeDB.fallback_font, Vector2(550, 40), str(score[0]) + "  -  " + str(score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
 	draw_string(ThemeDB.fallback_font, Vector2(682, 40), "VERMELHO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, RED)
-	var elapsed := int(MATCH_SECONDS - clock)
-	draw_string(ThemeDB.fallback_font, Vector2(615, 82), "%02d:%02d" % [elapsed, 0], HORIZONTAL_ALIGNMENT_CENTER, -1, 18, Color.WHITE)
+	var elapsed := MATCH_SECONDS - clock
+	var minutes := int(elapsed)
+	var seconds := int((elapsed - float(minutes)) * 60.0)
+	draw_string(ThemeDB.fallback_font, Vector2(615, 82), "%02d:%02d" % [minutes, seconds], HORIZONTAL_ALIGNMENT_CENTER, -1, 18, Color.WHITE)
 	if message_time > 0.0:
 		draw_string(ThemeDB.fallback_font, Vector2(640, 680), message, HORIZONTAL_ALIGNMENT_CENTER, -1, 20, Color("#ffe58a"))
 	else:
