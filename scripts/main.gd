@@ -23,10 +23,10 @@ const THROUGH_PASS_SPEED := 405.0
 const DRIVEN_PASS_SPEED := 500.0
 const PLAYER_RADIUS := 15.0
 const BALL_RADIUS := 7.0
-const GOAL_HALF_WIDTH := 48.0
+const GOAL_HALF_WIDTH := 58.0
 const MATCH_LENGTH := 180.0
 
-var field_rect := Rect2(Vector2(90.0, 55.0), Vector2(1100.0, 610.0))
+var field_rect := Rect2(Vector2(60.0, 45.0), Vector2(1160.0, 630.0))
 var user_player: PlayerAgentData = PlayerAgent.new(Vector2(570.0, 360.0), "forward", 0, 10)
 var ball_position := Vector2(620.0, 360.0)
 var ball_velocity := Vector2.ZERO
@@ -53,7 +53,7 @@ var offsides := 0
 var offside_exempt_team := -1
 var blue_roles: Array[String] = PlayerRoles.blue_roles()
 var red_roles: Array[String] = PlayerRoles.red_roles()
-var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+var blue_keeper: PlayerAgentData = PlayerAgent.new(Vector2(85.0, 360.0), "goalkeeper", 0, 1)
 var red_keeper: PlayerAgentData = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 var match_message := "APITO INICIAL"
 var last_switch_time := 0.0
@@ -71,6 +71,8 @@ var is_containing := false
 var is_jockeying := false
 var second_defender_press := false
 var keeper_rushing := false
+var keeper_control_mode := false
+var keeper_facing := Vector2.RIGHT
 var blue_keeper_has_ball := false
 var red_keeper_has_ball := false
 var keeper_hold_timer := 0.0
@@ -222,7 +224,7 @@ func _restart_match() -> void:
 	user_player.is_controlled = true
 	blue_team = _build_roster(blue_base_positions, blue_roles, 0, 11)
 	red_team = _build_roster(red_base_positions, red_roles, 1, 1)
-	blue_keeper = PlayerAgent.new(Vector2(115.0, 360.0), "goalkeeper", 0, 1)
+	blue_keeper = PlayerAgent.new(Vector2(85.0, 360.0), "goalkeeper", 0, 1)
 	red_keeper = PlayerAgent.new(Vector2(1165.0, 360.0), "goalkeeper", 1, 1)
 	ball_position = field_rect.get_center()
 	ball_velocity = Vector2.ZERO
@@ -280,7 +282,64 @@ func _pad_button(pad: int, button: int) -> bool:
 func _key_down(key: Key) -> bool:
 	return Input.is_key_pressed(key)
 
+func _update_user_keeper(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	var controller := not pads.is_empty()
+	var pad := pads[0] if controller else -1
+	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if controller:
+		var stick := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		if stick.length() > 0.18:
+			movement = stick.limit_length(1.0)
+	var wasd := Vector2(float(_key_down(KEY_D)) - float(_key_down(KEY_A)), float(_key_down(KEY_S)) - float(_key_down(KEY_W)))
+	if wasd.length_squared() > 0.001:
+		movement = wasd.normalized()
+	if movement.length_squared() > 0.001:
+		keeper_facing = movement.normalized()
+		var goal_x := field_rect.position.x if blue_attacks_right else field_rect.end.x
+		var inward := _blue_attack_direction().x
+		blue_keeper.position += movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35) * delta
+		var min_x := goal_x + 12.0 if inward > 0.0 else goal_x - 150.0
+		var max_x := goal_x + 150.0 if inward > 0.0 else goal_x - 12.0
+		blue_keeper.position.x = clampf(blue_keeper.position.x, minf(min_x, max_x), maxf(min_x, max_x))
+		blue_keeper.position.y = clampf(blue_keeper.position.y, field_rect.get_center().y - GOAL_HALF_WIDTH - 18.0, field_rect.get_center().y + GOAL_HALF_WIDTH + 18.0)
+		blue_keeper.velocity = movement * blue_keeper.effective_speed(KEEPER_SPEED * 1.35)
+	else:
+		blue_keeper.brake(delta)
+	var switch_back := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
+	if switch_back:
+		keeper_control_mode = false
+		match_message = "CONTROLE: JOGADOR DE LINHA"
+		return
+	if blue_keeper_has_ball:
+		var pass_pressed := _key_just_pressed(KEY_J) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_A))
+		var clear_pressed := _key_just_pressed(KEY_I) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_B))
+		if pass_pressed or clear_pressed:
+			var target := blue_keeper.position + _blue_attack_direction() * 210.0
+			var nearest_distance := INF
+			for teammate in blue_team:
+				if teammate.sent_off:
+					continue
+				var distance := blue_keeper.position.distance_to(teammate.position)
+				if distance < nearest_distance:
+					nearest_distance = distance
+					target = teammate.position
+			var direction := (target - blue_keeper.position).normalized()
+			last_touch_team = 0
+			blue_keeper_has_ball = false
+			keeper_hold_timer = 0.0
+			ball_position = blue_keeper.position + direction * 18.0
+			ball_velocity = direction * (DRIVEN_PASS_SPEED if clear_pressed else PASS_SPEED)
+			ball_height = 0.0
+			ball_vertical_velocity = 95.0 if clear_pressed else 0.0
+			possession_side = -1
+			possession_index = -1
+			match_message = "GOLEIRO: LIGAÇÃO LONGA" if clear_pressed else "GOLEIRO: PASSE"
+
 func _update_user_player(delta: float) -> void:
+	if keeper_control_mode:
+		_update_user_keeper(delta)
+		return
 	var movement := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	var pads := Input.get_connected_joypads()
 	var controller := not pads.is_empty()
@@ -294,7 +353,7 @@ func _update_user_player(delta: float) -> void:
 		movement = wasd.normalized()
 
 	var lb := _key_down(KEY_Q) or (controller and _pad_button(pad, JOY_BUTTON_LEFT_SHOULDER))
-	var rb := _key_down(KEY_E) or (controller and _pad_button(pad, JOY_BUTTON_RIGHT_SHOULDER))
+	var rb := _key_down(KEY_E)
 	var lt := _key_down(KEY_CTRL) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.35)
 	var rt := _key_down(KEY_SHIFT) or (controller and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.35)
 	is_jockeying = lt and possession_side != 0
@@ -337,7 +396,7 @@ func _update_user_player(delta: float) -> void:
 	var blue_goal_line := field_rect.position.x if blue_attacks_right else field_rect.end.x
 	keeper_rushing = y_pressed and possession_side != 0 and absf(ball_position.x - blue_goal_line) < 150.0
 	# LB fica livre como modificador de passe/chute; trocar jogador usa o clique do analógico direito.
-	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_STICK))
+	var switch_just_pressed := _key_just_pressed(KEY_TAB) or (controller and _pad_button_just_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER))
 	if switch_just_pressed and possession_side != 0 and Time.get_ticks_msec() / 1000.0 - last_switch_time > 0.20:
 		_switch_controlled_player()
 		last_switch_time = Time.get_ticks_msec() / 1000.0
@@ -910,8 +969,9 @@ func _update_goalkeepers(delta: float) -> void:
 	var red_target_x := red_goal_x + red_direction.x * (25.0 + red_step_out)
 	var keeper_speed_blue := blue_keeper.effective_speed(KEEPER_SPEED * (0.80 + blue_keeper.gk_positioning / 250.0))
 	var keeper_speed_red := red_keeper.effective_speed(KEEPER_SPEED * (0.80 + red_keeper.gk_positioning / 250.0))
-	blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
-	blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
+	if not keeper_control_mode:
+		blue_keeper.position.y = move_toward(blue_keeper.position.y, blue_target_y, keeper_speed_blue * delta)
+		blue_keeper.position.x = move_toward(blue_keeper.position.x, blue_target_x, keeper_speed_blue * delta * 0.65)
 	if keeper_rushing:
 		var rush_target := ball_position + blue_direction * 24.0
 		blue_keeper.position = blue_keeper.position.move_toward(_clamp_player(rush_target), blue_keeper.effective_speed(KEEPER_SPEED * 1.65) * delta)
@@ -1424,10 +1484,18 @@ func _switch_controlled_player() -> void:
 	var best_index := -1
 	var best_distance := INF
 	for i in range(blue_team.size()):
+		if blue_team[i].sent_off:
+			continue
 		var distance := blue_team[i].position.distance_squared_to(target_position)
 		if distance < best_distance:
 			best_distance = distance
 			best_index = i
+	var keeper_distance := blue_keeper.position.distance_squared_to(target_position)
+	if best_index < 0 or keeper_distance < best_distance * 0.72:
+		keeper_control_mode = true
+		match_message = "CONTROLE: GOLEIRO"
+		return
+	keeper_control_mode = false
 	if best_index < 0:
 		return
 	selected_blue_index = best_index
@@ -1492,8 +1560,8 @@ func _draw() -> void:
 	draw_circle(Vector2(field_rect.end.x - 170.0, center.y), 3.5, LINE)
 	draw_arc(Vector2(field_rect.position.x + 115.0, center.y), 75.0, -0.95, 0.95, 24, LINE, 2.0)
 	draw_arc(Vector2(field_rect.end.x - 115.0, center.y), 75.0, PI - 0.95, PI + 0.95, 24, LINE, 2.0)
-	draw_rect(Rect2(Vector2(field_rect.position.x - 12.0, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
-	draw_rect(Rect2(Vector2(field_rect.end.x, center.y - GOAL_HALF_WIDTH), Vector2(12.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 3.0)
+	draw_rect(Rect2(Vector2(field_rect.position.x - 18.0, center.y - GOAL_HALF_WIDTH), Vector2(18.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 4.0)
+	draw_rect(Rect2(Vector2(field_rect.end.x, center.y - GOAL_HALF_WIDTH), Vector2(18.0, GOAL_HALF_WIDTH * 2.0)), Color.WHITE, false, 4.0)
 	for teammate in blue_team:
 		_draw_player(teammate.position, BLUE, false, teammate.shirt_number, teammate.velocity)
 	for opponent in red_team:
