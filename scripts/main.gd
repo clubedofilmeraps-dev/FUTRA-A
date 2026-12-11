@@ -169,6 +169,7 @@ func _process(delta: float) -> void:
 	if not match_finished and not match_paused:
 		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
 		slide_timer = maxf(0.0, slide_timer - delta)
+		user_player.challenge_cooldown = maxf(0.0, user_player.challenge_cooldown - delta)
 		if penalty_mode:
 			penalty_elapsed += delta
 			_update_goalkeepers(delta)
