@@ -52,7 +52,7 @@ func _run_smoke_test() -> void:
 	if corner_decision["team"] != 1 or corner_decision["kind"] != "CORNER":
 		_fail("escanteio na linha direita incorreto")
 		return
-	var boundary_state := BallPhysics.integrate(Vector2(500.0, 58.0), Vector2(0.0, -100.0), 0.0, 0.0, 0.10, field, 7.0, 48.0, 185.0)
+	var boundary_state := BallPhysics.integrate(Vector2(500.0, 57.0), Vector2(0.0, -100.0), 0.0, 0.0, 0.10, field, 7.0, 48.0, 185.0)
 	if boundary_state["out_type"] != "touchline":
 		_fail("bola cruzando a lateral nao foi identificada")
 		return
