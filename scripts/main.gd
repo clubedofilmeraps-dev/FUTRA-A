@@ -85,6 +85,14 @@ var red_tackles := 0
 var fouls_blue := 0
 var fouls_red := 0
 var free_kicks := 0
+var penalties_awarded_blue := 0
+var penalties_awarded_red := 0
+var penalty_mode := false
+var penalty_team := -1
+var penalty_shot_taken := false
+var penalty_elapsed := 0.0
+var penalty_aim_y := 0.0
+var penalty_kicker_index := -1
 var blue_saves := 0
 var red_saves := 0
 var blue_possession_time := 0.0
@@ -154,25 +162,36 @@ func _process(delta: float) -> void:
 	if not match_finished and not match_paused:
 		tackle_cooldown = maxf(0.0, tackle_cooldown - delta)
 		slide_timer = maxf(0.0, slide_timer - delta)
-		match_time += delta
-		if not halftime_done and match_time >= MATCH_LENGTH * 0.5:
-			_begin_second_half()
-		if possession_side == 0 or possession_side == 1:
-			blue_possession_time += delta
-		elif possession_side == 2:
-			red_possession_time += delta
-		if match_time >= MATCH_LENGTH:
-			match_finished = true
-			match_message = "FIM DE JOGO | " + _match_summary()
-		else:
-			_update_user_player(delta)
-			_update_teammates(delta)
-			_update_opponents(delta)
+		if penalty_mode:
+			penalty_elapsed += delta
 			_update_goalkeepers(delta)
-			_update_ball(delta)
-			_resolve_ball_challenges(delta)
-			_resolve_player_spacing(delta)
-			_check_goal()
+			if penalty_team == 0:
+				_update_user_penalty_input(delta)
+			elif not penalty_shot_taken and penalty_elapsed >= 1.0:
+				_execute_ai_penalty()
+			if penalty_shot_taken:
+				_update_ball(delta)
+				_check_goal()
+		else:
+			match_time += delta
+			if not halftime_done and match_time >= MATCH_LENGTH * 0.5:
+				_begin_second_half()
+			if possession_side == 0 or possession_side == 1:
+				blue_possession_time += delta
+			elif possession_side == 2:
+				red_possession_time += delta
+			if match_time >= MATCH_LENGTH:
+				match_finished = true
+				match_message = "FIM DE JOGO | " + _match_summary()
+			else:
+				_update_user_player(delta)
+				_update_teammates(delta)
+				_update_opponents(delta)
+				_update_goalkeepers(delta)
+				_update_ball(delta)
+				_resolve_ball_challenges(delta)
+				_resolve_player_spacing(delta)
+				_check_goal()
 	queue_redraw()
 	frame_just_pressed_keys.clear()
 	frame_just_pressed_buttons.clear()
@@ -222,6 +241,14 @@ func _restart_match() -> void:
 	fouls_blue = 0
 	fouls_red = 0
 	free_kicks = 0
+	penalties_awarded_blue = 0
+	penalties_awarded_red = 0
+	penalty_mode = false
+	penalty_team = -1
+	penalty_shot_taken = false
+	penalty_elapsed = 0.0
+	penalty_aim_y = 0.0
+	penalty_kicker_index = -1
 	blue_saves = 0
 	red_saves = 0
 	blue_possession_time = 0.0
@@ -233,7 +260,7 @@ func _match_summary() -> String:
 	var total_possession := blue_possession_time + red_possession_time
 	var blue_percent := int(round(blue_possession_time / maxf(total_possession, 0.001) * 100.0))
 	var red_percent := 100 - blue_percent
-	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d | Impedimentos %d | Faltas %d-%d | Tiros livres %d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks, offsides, fouls_blue, fouls_red, free_kicks]
+	return "Posse %d-%d%% | Finalizacoes %d-%d | Passes %d-%d | Desarmes %d-%d | Defesas %d-%d | Laterais %d | Escanteios %d | Tiros de meta %d | Impedimentos %d | Faltas %d-%d | Tiros livres %d | Pênaltis %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, throw_ins, corners, goal_kicks, offsides, fouls_blue, fouls_red, free_kicks, penalties_awarded_blue, penalties_awarded_red]
 
 func _pad_button(pad: int, button: int) -> bool:
 	return Input.is_joy_button_pressed(pad, button)
