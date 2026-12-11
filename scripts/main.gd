@@ -412,7 +412,7 @@ func _pass_to_teammate(pass_mode: int = 0) -> void:
 			target = teammate.position
 	if target_index >= 0:
 		var receiver_position: Vector2 = blue_team[target_index].position
-		if offside_exempt_team != 0 and _is_offside(receiver_position, ball_position, true):
+		if offside_exempt_team != 0 and _is_offside(receiver_position, ball_position, blue_attacks_right):
 			_award_offside(true, receiver_position)
 			return
 		offside_exempt_team = -1
@@ -518,6 +518,7 @@ func _try_tackle(is_slide: bool = false, hard: bool = false) -> void:
 
 func _update_teammates(delta: float) -> void:
 	var bases: Array[Vector2] = blue_base_positions
+	var blue_direction := _blue_attack_direction()
 	var blue_chaser := -1
 	var nearest := INF
 	if possession_side == -1 or possession_side == 2:
@@ -537,16 +538,17 @@ func _update_teammates(delta: float) -> void:
 				nearest = press_distance
 				blue_chaser = i
 	for i in range(blue_team.size()):
-		var target: Vector2 = bases[i]
+		var target: Vector2 = bases[i] if blue_attacks_right else _mirror_field_position(bases[i])
 		if possession_side == 1 and possession_index == i:
-			target = Vector2(field_rect.end.x - 90.0, clampf(blue_team[i].position.y + (field_rect.get_center().y - blue_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
+			var blue_goal_x := field_rect.end.x - 90.0 if blue_attacks_right else field_rect.position.x + 90.0
+			target = Vector2(blue_goal_x, clampf(blue_team[i].position.y + (field_rect.get_center().y - blue_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
 			var carrier_direction := (target - blue_team[i].position).normalized()
 			if carrier_direction.length_squared() > 0.001:
 				blue_carrier_facing = carrier_direction
 		elif i == blue_chaser:
 			target = press_target if second_defender_press and possession_side == 2 else ball_position
-		elif ball_position.x > 430.0:
-			target.x += 55.0
+		elif (ball_position.x - field_rect.get_center().x) * blue_direction.x > -210.0:
+			target.x += 55.0 * blue_direction.x
 		if i != blue_chaser:
 			if ball_position.y < 300.0:
 				target.y += 25.0
@@ -571,6 +573,7 @@ func _update_teammates(delta: float) -> void:
 
 func _update_opponents(delta: float) -> void:
 	var red_bases: Array[Vector2] = red_base_positions
+	var red_direction := _red_attack_direction()
 	var nearest_index := 0
 	var nearest_distance := INF
 	for i in range(red_team.size()):
@@ -581,16 +584,17 @@ func _update_opponents(delta: float) -> void:
 	if possession_side == 2 and possession_index >= 0:
 		nearest_index = possession_index
 	for i in range(red_team.size()):
-		var target: Vector2 = red_bases[i]
+		var target: Vector2 = red_bases[i] if blue_attacks_right else _mirror_field_position(red_bases[i])
 		if possession_side == 2 and possession_index == i:
-			target = Vector2(field_rect.position.x + 90.0, clampf(red_team[i].position.y + (field_rect.get_center().y - red_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
+			var red_goal_x := field_rect.position.x + 90.0 if blue_attacks_right else field_rect.end.x - 90.0
+			target = Vector2(red_goal_x, clampf(red_team[i].position.y + (field_rect.get_center().y - red_team[i].position.y) * 0.10, field_rect.position.y + 70.0, field_rect.end.y - 70.0))
 			var carrier_direction := (target - red_team[i].position).normalized()
 			if carrier_direction.length_squared() > 0.001:
 				red_carrier_facing = carrier_direction
 		elif i == nearest_index and possession_side != 2:
 			target = ball_position
-		elif i != nearest_index and ball_position.x > 760.0:
-			target.x -= 70.0
+		elif i != nearest_index and (ball_position.x - field_rect.get_center().x) * red_direction.x < -120.0:
+			target.x += 70.0 * red_direction.x
 		var move_speed := red_team[i].effective_speed(AI_SPEED * 0.55)
 		if i == nearest_index:
 			move_speed = red_team[i].effective_speed(AI_SPEED)
@@ -614,11 +618,11 @@ func _teammate_make_decision(index: int) -> void:
 		return
 	teammate_decision_timer = 0.0
 	var carrier: PlayerAgentData = blue_team[index]
-	var goal := Vector2(field_rect.end.x + 18.0, field_rect.get_center().y)
+	var goal := Vector2(field_rect.end.x + 18.0 if blue_attacks_right else field_rect.position.x - 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := _nearest_opponent_distance(carrier.position)
 	if distance_to_goal < 340.0 and pressure > 42.0:
-		_execute_ai_shot(carrier, goal, true)
+		_execute_ai_shot(carrier, goal, blue_attacks_right)
 		return
 	var target_index := -1
 	var target_position: Vector2 = user_player.position
@@ -636,7 +640,7 @@ func _teammate_make_decision(index: int) -> void:
 			target_index = j
 			target_position = receiver.position
 	if best_score > -INF:
-		if offside_exempt_team != 0 and _is_offside(target_position, carrier.position, true):
+		if offside_exempt_team != 0 and _is_offside(target_position, carrier.position, blue_attacks_right):
 			_award_offside(true, target_position)
 			return
 		offside_exempt_team = -1
@@ -648,11 +652,11 @@ func _opponent_make_decision(index: int) -> void:
 		return
 	opponent_decision_timer = 0.0
 	var carrier: PlayerAgentData = red_team[index]
-	var goal := Vector2(field_rect.position.x - 18.0, field_rect.get_center().y)
+	var goal := Vector2(field_rect.position.x - 18.0 if blue_attacks_right else field_rect.end.x + 18.0, field_rect.get_center().y)
 	var distance_to_goal: float = carrier.position.distance_to(goal)
 	var pressure := user_player.position.distance_to(carrier.position)
 	if distance_to_goal < 410.0 or pressure < 58.0:
-		_execute_ai_shot(carrier, goal, false)
+		_execute_ai_shot(carrier, goal, not blue_attacks_right)
 		return
 	var target_index := -1
 	var best_score := -INF
@@ -667,7 +671,7 @@ func _opponent_make_decision(index: int) -> void:
 			target_index = j
 	if target_index >= 0:
 		var target_position: Vector2 = red_team[target_index].position
-		if offside_exempt_team != 1 and _is_offside(target_position, carrier.position, false):
+		if offside_exempt_team != 1 and _is_offside(target_position, carrier.position, not blue_attacks_right):
 			_award_offside(false, target_position)
 			return
 		offside_exempt_team = -1
@@ -676,9 +680,11 @@ func _opponent_make_decision(index: int) -> void:
 func _execute_ai_shot(carrier: PlayerAgentData, goal: Vector2, attacking_right: bool) -> void:
 	var direction := (goal - carrier.position).normalized()
 	var distance_to_goal := carrier.position.distance_to(goal)
-	var keeper: PlayerAgentData = red_keeper if attacking_right else blue_keeper
-	var keeper_advanced := absf(keeper.position.x - (field_rect.end.x if attacking_right else field_rect.position.x)) > 32.0
-	var pressure := _nearest_opponent_distance(carrier.position) if attacking_right else _nearest_blue_distance(carrier.position)
+	var attacking_blue := attacking_right == blue_attacks_right
+	var keeper: PlayerAgentData = red_keeper if attacking_blue else blue_keeper
+	var attacking_goal_x := field_rect.end.x if attacking_right else field_rect.position.x
+	var keeper_advanced := absf(keeper.position.x - attacking_goal_x) > 32.0
+	var pressure := _nearest_opponent_distance(carrier.position) if attacking_blue else _nearest_blue_distance(carrier.position)
 	var shot_skill := (carrier.finishing + carrier.shot_power + carrier.composure) / 3.0
 	var style := "PEITO DO PÉ"
 	var power := 0.86
@@ -716,7 +722,8 @@ func _execute_ai_pass(carrier: PlayerAgentData, receiver_position: Vector2, atta
 	var offset := receiver_position - carrier.position
 	var distance := offset.length()
 	var forward_gain := offset.x if attacking_right else -offset.x
-	var pressure := _nearest_opponent_distance(carrier.position) if attacking_right else _nearest_blue_distance(carrier.position)
+	var attacking_blue := attacking_right == blue_attacks_right
+	var pressure := _nearest_opponent_distance(carrier.position) if attacking_blue else _nearest_blue_distance(carrier.position)
 	var pass_mode := 0
 	if pressure < 46.0:
 		pass_mode = 2 # Rasteiro forte para escapar da pressão.
