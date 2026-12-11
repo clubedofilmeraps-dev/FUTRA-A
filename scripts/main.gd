@@ -934,7 +934,7 @@ func _update_goalkeepers(delta: float) -> void:
 		else:
 			ball_position = red_keeper.position + _red_attack_direction() * 18.0
 		ball_velocity = Vector2.ZERO
-		if keeper_hold_timer >= 1.0:
+		if keeper_hold_timer >= (5.5 if blue_keeper_has_ball else 1.0):
 			# Guardar a equipe antes de limpar a posse; caso contrário, o goleiro
 			# vermelho acabava usando o atributo de reposição do goleiro azul.
 			var blue_distribution := blue_keeper_has_ball
@@ -1670,7 +1670,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(90.0, 35.0), "FUTRACA  |  AZUL %d x %d VERMELHO  |  %s" % [blue_score, red_score, clock], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, LINE)
 		draw_string(font, Vector2(90.0, 60.0), "POSSE %d-%d%% | FINALIZACOES %d-%d | PASSES %d-%d | DESARMES %d-%d | DEFESAS %d-%d | CARTOES A %d-%d V %d-%d" % [blue_percent, red_percent, blue_shots, red_shots, blue_passes, red_passes, blue_tackles, red_tackles, blue_saves, red_saves, yellow_cards_blue, yellow_cards_red, red_cards_blue, red_cards_red], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
 		draw_string(font, Vector2(90.0, 675.0), "JOGADOR #%02d | %s | RIT %d  FIN %d  PAS %d  DRI %d  DEF %d  FIS %d  FÔLEGO %d%%" % [user_player.shirt_number, user_player.role.to_upper(), int(user_player.attribute_overall("pace")), int(user_player.attribute_overall("shooting")), int(user_player.attribute_overall("passing")), int(user_player.attribute_overall("dribbling")), int(user_player.attribute_overall("defending")), int(user_player.attribute_overall("physical")), int(user_player.stamina)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LINE)
-		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | TAB/R3 trocar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
+		draw_string(font, Vector2(90.0, 695.0), "WASD/LS mover | SHIFT/RT correr | J/A passe | K/X alto | L/Y profundidade | I/B chute | E+I chapa | Q+I cavadinha | CTRL+I trivela | Defesa: J/A conter, I/B desarme, K/X carrinho | RB trocar jogador/goleiro | TAB voltar | P/START pausar | R reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LINE)
 		draw_string(font, Vector2(900.0, 35.0), "PAUSADO" if match_paused else match_message, HORIZONTAL_ALIGNMENT_RIGHT, 280, 16, LINE)
 		if penalty_mode:
 			var penalty_text := "PENALTI AZUL | W/S ou ANALOGICO: MIRAR | I/B: COBRAR" if penalty_team == 0 and not penalty_shot_taken else ("PENALTI VERMELHO | COBRANCA DA IA" if not penalty_shot_taken else "PENALTI EM ANDAMENTO")
