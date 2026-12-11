@@ -1,0 +1,30 @@
+name: FutRaca Windows build
+on:
+  push:
+    branches:
+      - "rebuild/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Build browser bundle
+        run: npm run build
+      - name: Run engine tests
+        run: npm test
+      - name: Package Windows app
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FutRaca-Windows
+          path: dist/*.exe
+          retention-days: 14
