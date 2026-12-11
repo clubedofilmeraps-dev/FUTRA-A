@@ -239,7 +239,11 @@ func _run_smoke_test() -> void:
 		return
 	print("SMOKE: gol e pontape inicial adversario confirmados")
 	print("SMOKE: simulando partida completa")
-	for frame in range(5401):
+	for frame in range(6000):
+		# O teste automatizado simula o comando do usuário para não deixar
+		# uma cobrança azul aguardando entrada física indefinidamente.
+		if game.penalty_mode and game.penalty_team == 0 and not game.penalty_shot_taken:
+			game._take_penalty(game.user_player, game._blue_attack_direction(), 0.0, 0)
 		game._process(1.0 / 30.0)
 	print("SMOKE: tempo final %.3f | pausado=%s | finalizado=%s" % [game.match_time, str(game.match_paused), str(game.match_finished)])
 	if not game.match_finished or game.match_time < 179.9 or not game.halftime_done or game.blue_attacks_right:
