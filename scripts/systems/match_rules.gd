@@ -12,7 +12,7 @@ static func classify_out_of_play(
 	var center_y := field.get_center().y
 	var crossed_left := position.x < field.position.x - ball_radius
 	var crossed_right := position.x > field.end.x + ball_radius
-	var inside_goal_mouth := ball_height < 24.0 and absf(position.y - center_y) <= goal_half_width
+	var inside_goal_mouth := ball_height < 24.0 and absf(position.y - center_y) <= goal_half_width - ball_radius
 
 	# Uma bola baixa no vão da baliza continua em jogo para a verificação de golo.
 	if crossed_left and not inside_goal_mouth:
