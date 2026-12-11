@@ -130,6 +130,11 @@ func _run_smoke_test() -> void:
 		_fail("tiro livre nao foi concedido a equipe correta")
 		return
 	print("SMOKE: concessao de tiro livre confirmada")
+	var free_kicks_before_area_foul: int = game.free_kicks
+	game._award_foul(0, game.field_rect.get_center(), "TESTE", game.blue_attacks_right)
+	if game.penalty_mode or game.free_kicks != free_kicks_before_area_foul + 1:
+		_fail("falta fora da area foi marcada incorretamente como penalti")
+		return
 	game._award_foul(0, Vector2(game.field_rect.end.x - 90.0, game.field_rect.get_center().y), "TESTE", game.blue_attacks_right)
 	if not game.penalty_mode or game.penalty_team != 0 or game.penalties_awarded_blue != 1:
 		_fail("falta dentro da area nao gerou penalti azul")
@@ -140,10 +145,12 @@ func _run_smoke_test() -> void:
 		return
 	game.red_keeper.penalties = 1.0
 	var low_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
+	var low_penalty_catch_probability: float = game._keeper_catch_probability(game.red_keeper)
 	game.red_keeper.penalties = 99.0
 	var high_keeper_penalty_reach: float = game._keeper_save_reach(game.red_keeper)
-	if high_keeper_penalty_reach <= low_keeper_penalty_reach:
-		_fail("atributo Penalties do goleiro nao aumentou alcance na cobranca")
+	var high_penalty_catch_probability: float = game._keeper_catch_probability(game.red_keeper)
+	if high_keeper_penalty_reach <= low_keeper_penalty_reach or high_penalty_catch_probability <= low_penalty_catch_probability:
+		_fail("atributo Penalties do goleiro nao aumentou alcance e probabilidade de defesa")
 		return
 	game._restart_match()
 	game._award_foul(1, Vector2(game.field_rect.position.x + 90.0, game.field_rect.get_center().y), "TESTE", not game.blue_attacks_right)
