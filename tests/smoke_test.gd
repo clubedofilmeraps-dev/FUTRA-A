@@ -54,6 +54,19 @@ func _run_smoke_test() -> void:
 	if second_half_right_corner["team"] != 0 or second_half_right_corner["kind"] != "CORNER":
 		_fail("escanteio do segundo tempo na linha direita incorreto")
 		return
+	for defender in game.red_team:
+		defender.position = Vector2(400.0, 360.0)
+	game.red_keeper.position = Vector2(game.field_rect.position.x + 25.0, 360.0)
+	if not game._is_offside(Vector2(300.0, 300.0), Vector2(500.0, 360.0), false):
+		_fail("impedimento azul no segundo tempo usou a defesa errada")
+		return
+	for defender in game.blue_team:
+		defender.position = Vector2(800.0, 360.0)
+	game.user_player.position = Vector2(800.0, 360.0)
+	game.blue_keeper.position = Vector2(game.field_rect.end.x - 25.0, 360.0)
+	if not game._is_offside(Vector2(900.0, 300.0), Vector2(700.0, 360.0), true):
+		_fail("impedimento vermelho no segundo tempo usou a defesa errada")
+		return
 	game.ball_position = Vector2(game.field_rect.position.x - 10.0, game.field_rect.get_center().y)
 	game._check_goal()
 	if game.blue_score != 1 or game.possession_side != 2:
