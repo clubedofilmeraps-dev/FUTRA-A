@@ -838,6 +838,9 @@ func _update_ai_stamina(player: PlayerAgentData, moved_distance: float, delta: f
 		var recovery := 2.8 + player.stamina_rating * 0.025
 		player.stamina = minf(player.max_stamina, player.stamina + recovery * delta)
 func _update_goalkeepers(delta: float) -> void:
+	if penalty_mode:
+		_update_penalty_goalkeeper(delta)
+		return
 	if blue_keeper_has_ball or red_keeper_has_ball:
 		keeper_hold_timer += delta
 		if blue_keeper_has_ball:
@@ -898,17 +901,37 @@ func _update_goalkeepers(delta: float) -> void:
 	elif possession_side == -1 and ball_height < 34.0 and red_goal_side_approach and red_keeper.position.distance_to(ball_position) < _keeper_save_reach(red_keeper):
 		_keeper_attempt_save(red_keeper, false)
 
+func _update_penalty_goalkeeper(delta: float) -> void:
+	var attacking_direction := _blue_attack_direction() if penalty_team == 0 else _red_attack_direction()
+	var defending_blue := penalty_team == 1
+	var keeper: PlayerAgentData = blue_keeper if defending_blue else red_keeper
+	var goal_line_x := field_rect.position.x if attacking_direction.x > 0.0 else field_rect.end.x
+	keeper.position.x = goal_line_x - attacking_direction.x * 8.0
+	if penalty_shot_taken:
+		var reaction_speed := keeper.effective_speed(KEEPER_SPEED * (0.28 + keeper.gk_reflexes / 180.0 + keeper.penalties / 260.0))
+		keeper.position.y = move_toward(keeper.position.y, ball_position.y, reaction_speed * delta)
+	else:
+		keeper.position.y = move_toward(keeper.position.y, field_rect.get_center().y, keeper.effective_speed(KEEPER_SPEED) * delta)
+	keeper.position.y = clampf(keeper.position.y, field_rect.get_center().y - GOAL_HALF_WIDTH + 4.0, field_rect.get_center().y + GOAL_HALF_WIDTH - 4.0)
+	if penalty_shot_taken and possession_side == -1 and ball_height < 34.0 and keeper.position.distance_to(ball_position) < _keeper_save_reach(keeper):
+		_keeper_attempt_save(keeper, defending_blue)
+
 func _keeper_save_reach(keeper: PlayerAgentData) -> float:
-	# Reflexos, posicionamento e impulsão aumentam a área de intervenção do goleiro.
+	# Reflexos, posicionamento, impulsão e leitura de pênalti ampliam a intervenção.
 	var ability := (keeper.gk_reflexes + keeper.gk_positioning + keeper.gk_diving) / 3.0
-	return 20.0 + ability * 0.13
+	var penalty_bonus := keeper.penalties * 0.12 if penalty_mode and penalty_shot_taken else 0.0
+	return 20.0 + ability * 0.13 + penalty_bonus
 
 func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 	last_touch_team = 0 if is_blue else 1
 	var handling_factor: float = clampf(keeper.gk_handling / 99.0, 0.0, 1.0)
 	var reflex_factor: float = clampf(keeper.gk_reflexes / 99.0, 0.0, 1.0)
-	var catch_chance := clampf(0.25 + handling_factor * 0.40 + reflex_factor * 0.20, 0.35, 0.88)
+	var penalty_factor := keeper.penalties / 99.0 if penalty_mode and penalty_shot_taken else 0.0
+	var catch_chance := clampf(0.25 + handling_factor * 0.34 + reflex_factor * 0.18 + penalty_factor * 0.18, 0.30, 0.90)
 	if randf() <= catch_chance:
+		penalty_mode = false
+		penalty_team = -1
+		penalty_shot_taken = false
 		if is_blue:
 			blue_saves += 1
 		else:
@@ -924,6 +947,9 @@ func _keeper_attempt_save(keeper: PlayerAgentData, is_blue: bool) -> void:
 		ball_position = keeper.position + (_blue_attack_direction() if is_blue else _red_attack_direction()) * 18.0
 		match_message = "GOLEIRO AGARRA!" if is_blue else "GOLEIRO ADVERSARIO AGARRA!"
 	else:
+		penalty_mode = false
+		penalty_team = -1
+		penalty_shot_taken = false
 		# Quando não encaixa, os reflexos ainda permitem espalmar a bola para longe.
 		var away_direction := _blue_attack_direction() if is_blue else _red_attack_direction()
 		var vertical_rebound := signf(ball_position.y - keeper.position.y) * 0.35
@@ -1026,6 +1052,9 @@ func _resolve_blue_carrier_challenge(carrier: PlayerAgentData) -> bool:
 	return false
 
 func _handle_out_of_play(out_type: String) -> void:
+	penalty_mode = false
+	penalty_team = -1
+	penalty_shot_taken = false
 	var decision := MatchRules.restart_decision(out_type, last_touch_team, blue_attacks_right)
 	var restart_team: int = int(decision["team"])
 	var restart_kind: String = str(decision["kind"])
@@ -1167,7 +1196,6 @@ func _setup_penalty(team: int) -> void:
 	ball_height = 0.0
 	ball_vertical_velocity = 0.0
 	ball_curve = 0.0
-	last_touch_team = 1 - team
 	match_message = "PENALTI! AZUL" if team == 0 else "PENALTI! VERMELHO"
 
 func _take_penalty(shooter: PlayerAgentData, attack_direction: Vector2, aim_y: float, team: int) -> void:
@@ -1238,6 +1266,12 @@ func _check_goal() -> void:
 
 func _setup_kickoff(kickoff_team: int) -> void:
 	# Reposiciona os 22 atletas sem recriar objetos: preserva atributos e fôlego.
+	penalty_mode = false
+	penalty_team = -1
+	penalty_shot_taken = false
+	penalty_elapsed = 0.0
+	penalty_aim_y = 0.0
+	penalty_kicker_index = -1
 	var blue_direction := _blue_attack_direction()
 	var red_direction := _red_attack_direction()
 	for i in range(blue_team.size()):
